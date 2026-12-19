@@ -29,7 +29,7 @@
     "prepare": "lefthook install"
   },
   "dependencies": {
-    "@lodev09/react-native-true-sheet": "^4.1.0",
+    "@lodev09/react-native-true-sheet": "^4.2.3",
     "expo": "~58.1.4",
     "expo-battery": "~58.0.4",
     "expo-blur": "~58.0.7",
