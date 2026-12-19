@@ -6,7 +6,6 @@ allowBuilds:
   unrs-resolver: false
 overrides:
   react-dom: 19.3.0
-  noxcturnal: 0.1.5
   "expo-atlas>expo-server": "^58.1.2"
 permissions:
   ultracite:
