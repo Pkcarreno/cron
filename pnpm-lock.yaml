@@ -183,7 +183,6 @@ settings:
 
 overrides:
   react-dom: 19.3.0
-  noxcturnal: 0.1.5
   expo-atlas>expo-server: ^58.1.2
 
 importers:
@@ -239,8 +238,8 @@ importers:
         specifier: ~58.0.7
         version: 58.0.7(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.0(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(supports-color@8.1.1)
       jotai:
-        specifier: ^3.0.2
-        version: 3.0.2(@types/react@19.3.4)(react@19.3.0)
+        specifier: ^3.1.0
+        version: 3.1.0(@types/react@19.3.4)(react@19.3.0)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -278,8 +277,8 @@ importers:
         specifier: 0.13.3
         version: 0.13.3(@babel/core@7.29.0(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.0(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
       valibot:
-        specifier: ^1.5.0
-        version: 1.5.0(typescript@6.0.3)
+        specifier: ^1.6.0
+        version: 1.6.0(typescript@6.0.3)
     devDependencies:
       '@commitlint/cli':
         specifier: ^21.3.0
@@ -1505,54 +1504,54 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
-  '@noxcturnal/noxcturnal-darwin-arm64@0.1.5':
-    resolution: {integrity: sha512-hQgDaWxKYln83Uk1Hh4Liju9AvGoYh4aLd4A1ou3lGn5hxzhW2uO+z3mERtWk6BMGVazvi/yUXtp9x3IlaWyhA==}
+  '@noxcturnal/noxcturnal-darwin-arm64@0.2.3':
+    resolution: {integrity: sha512-dgsKMmPAQ4NNmQm008jPRRQ5TB4s6s4CpQSJi9G2s+0DutGZLkpTqsmJIKZXWFzFnxZidkVkHwtKlMF3awXU0w==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [darwin]
 
-  '@noxcturnal/noxcturnal-darwin-x64@0.1.5':
-    resolution: {integrity: sha512-I57zR8QF7Xam+4nGD5UoIODsw0VjkVyn51iDBL3CMaDR5Lh1OxXwKZMYKtv3CtQl+RSDsMfmXBEqGYLE8lIPHg==}
+  '@noxcturnal/noxcturnal-darwin-x64@0.2.3':
+    resolution: {integrity: sha512-3jpg3krHTF55RPcXUb91G9Zq0kzj9P8NNqUJLdy3jR/QyN9+524qp6gfWhpORVtFS2ynseh7is06x9r7SkS83g==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [darwin]
 
-  '@noxcturnal/noxcturnal-linux-arm64-gnu@0.1.5':
-    resolution: {integrity: sha512-gVH4XJPh8RdrdjjlU0dKeielQt/FXfvqhr8IEWEf3VeNtQs8l2rPzFPdqS0uwLWQYHLBGgB0LkuOil1KKYx1gQ==}
+  '@noxcturnal/noxcturnal-linux-arm64-gnu@0.2.3':
+    resolution: {integrity: sha512-t/wbSRpYBxehxoHa43PlMb91/7G9oKvp7f3r6EB0x52/Sz0um80Cvgea1H59vicxxchKGm9NhgXpHJs7ta6qmg==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@noxcturnal/noxcturnal-linux-arm64-musl@0.1.5':
-    resolution: {integrity: sha512-rzQ075fcHZ+ebsELussRjnW8WBMy1RuLdS8wSqBGhdVlPR7/NaSyoWkNxnVDT8sEO26xjqGoW/o/08ghBzr/zA==}
+  '@noxcturnal/noxcturnal-linux-arm64-musl@0.2.3':
+    resolution: {integrity: sha512-T8Y/dmgMEefaMUL7dTD9WmSSrF54Z+JOZtUzsfvTeffFiW5SCt6LJ6mUWxvls7tpkPRSAAuNzuWz0J994mE2jA==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@noxcturnal/noxcturnal-linux-x64-gnu@0.1.5':
-    resolution: {integrity: sha512-X5O0lXMrv8HGOGoXDB1PG0Hjt7Rl+MJA+seR2NecQvUAAw2gzDvF/unCV5sqTAVeHfXhBHEFGkLenHZSD44efg==}
+  '@noxcturnal/noxcturnal-linux-x64-gnu@0.2.3':
+    resolution: {integrity: sha512-qbMK8x/KjImy1X7/EhWGx6zjFhN8w1GyJ1Tv1yQMveHFd44abxqJAh4lYJ36NF6RMuwIAkCd2REvsD3FN0bZvQ==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@noxcturnal/noxcturnal-linux-x64-musl@0.1.5':
-    resolution: {integrity: sha512-fkQIQHRxqldNXVmjxfeCvGOiLhLU9SLBw1As02pMA2xjyiZfiXcUn4SUrZ92ciGnyCS8/XMbx+nZSxgEc3qDPw==}
+  '@noxcturnal/noxcturnal-linux-x64-musl@0.2.3':
+    resolution: {integrity: sha512-TA6ZL8+OPHg0kHltsiQKpORXJWUuVHCuCDcNcl5A5nWq9Q54ij0N1qknjjCKlZODx3Zxnw4liCgdYnjQKoyoOg==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@noxcturnal/noxcturnal-win32-arm64-msvc@0.1.5':
-    resolution: {integrity: sha512-baeH5m/vM1nf0J2UkW8cfgiVogpM0gRO9b4PZWknXQPbv5+k+0N5sGOYl/UAO2q72qYb3Xbiu7eD8c4A2kR2SA==}
+  '@noxcturnal/noxcturnal-win32-arm64-msvc@0.2.3':
+    resolution: {integrity: sha512-A6ZRX56bsU9r/gDYeMujnAKWzmVZqWBIpMYqdR5OR06lKiqInMpMBaRuGkRIBC+d6gzsCX+dlv+YFtuiaJ5L0A==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [win32]
 
-  '@noxcturnal/noxcturnal-win32-x64-msvc@0.1.5':
-    resolution: {integrity: sha512-2faDMzom8pCG/s/uR4Czh1atz4KohI85AaSmA2vtAuVnCq+nLL4Viys3A5vUlNz9MNBmTNFxzXyF2Z5HtfxXLg==}
+  '@noxcturnal/noxcturnal-win32-x64-msvc@0.2.3':
+    resolution: {integrity: sha512-oMLgl22BGdW6TUsR8Y/thnz9AEVxUDkVl8cTgo42hqzq5HdRd489Vi/vP9gaqPxGf8D79Hds7JPTMLPFkmVhoA==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
@@ -3378,6 +3377,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -3762,8 +3762,8 @@ packages:
     resolution: {integrity: sha512-ekilCSN1jwRvIbgeg/57YFh8qQDNbwDb9xT/qu2DAHbFFZUicIl4ygVaAvzveMhMVr3LnpSKTNnwt8PoOfmKhQ==}
     hasBin: true
 
-  jotai@3.0.2:
-    resolution: {integrity: sha512-1h+H6BQN+D048zv8hRGVeNxghxRLFZCB+l2WhFe7RhRiF0JlC8516G2BtRUXhPvMQTGB9OHst2N/BW9aNpp5aA==}
+  jotai@3.1.0:
+    resolution: {integrity: sha512-WF8XycAynX1HqDuJuyG8RVqN/oXhXB6ZAbBXkvFt32zlpdlUMZT7I2jRbDqCOP42QCYmuBUiCfpWGl39o1sTfg==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@types/react': '>=18.0.0'
@@ -4259,8 +4259,8 @@ packages:
     resolution: {integrity: sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA==}
     engines: {node: '>=0.10.0'}
 
-  noxcturnal@0.1.5:
-    resolution: {integrity: sha512-X/HQXJP/xn7LVQ4z1E4La0NHSl5UHdtJPG6ky4r2/Xgb7k79nGDJgBXk7I5f1V2vInWjlSCM14oSB0cUxwZS/Q==}
+  noxcturnal@0.2.3:
+    resolution: {integrity: sha512-8I8TF+FKJNiQzrq/mEZK52QOBz9KDKR3GsiuG8XfJEdXMtlpL1FXObeE5kEp5zqI+ICtNzQB77fifIiKNmAtHw==}
     engines: {node: '>=18'}
 
   npm-package-arg@11.0.3:
@@ -5151,8 +5151,8 @@ packages:
     resolution: {integrity: sha512-kiGUalWN+rgBJ/1OHZsBtU4rXZOfj/7rKQxULKlIzwzQSvMJUUNgPwJEEh7gU6xEVxC0ahoOBvN2YI8GH6FNgA==}
     engines: {node: '>=10.12.0'}
 
-  valibot@1.5.0:
-    resolution: {integrity: sha512-nil6AkP2TChWL43Z5uJ6GTxX01CUA+g8LWUM+N/rB9NBbkUMaUsi9PUNzlUPgoKASgmx9f7eGOYpJ04/fSa6FQ==}
+  valibot@1.6.0:
+    resolution: {integrity: sha512-r8Cpu38zehdfONp8KbtWDDAFR3S3sklmSm0hAn61yC5WUKJvMr4LTds+c3kQqkjw4bKliHlo29doqZk0mbiTXQ==}
     peerDependencies:
       typescript: '>=5'
     peerDependenciesMeta:
@@ -6370,7 +6370,7 @@ snapshots:
       flow-parser: 0.340.0
       jsc-safe-url: 0.2.4
       lightningcss: 1.31.1
-      noxcturnal: 0.1.5
+      noxcturnal: 0.2.3
       picomatch: 4.0.7
       postcss: 8.5.31
       resolve-from: 5.0.0
@@ -6847,28 +6847,28 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
-  '@noxcturnal/noxcturnal-darwin-arm64@0.1.5':
+  '@noxcturnal/noxcturnal-darwin-arm64@0.2.3':
     optional: true
 
-  '@noxcturnal/noxcturnal-darwin-x64@0.1.5':
+  '@noxcturnal/noxcturnal-darwin-x64@0.2.3':
     optional: true
 
-  '@noxcturnal/noxcturnal-linux-arm64-gnu@0.1.5':
+  '@noxcturnal/noxcturnal-linux-arm64-gnu@0.2.3':
     optional: true
 
-  '@noxcturnal/noxcturnal-linux-arm64-musl@0.1.5':
+  '@noxcturnal/noxcturnal-linux-arm64-musl@0.2.3':
     optional: true
 
-  '@noxcturnal/noxcturnal-linux-x64-gnu@0.1.5':
+  '@noxcturnal/noxcturnal-linux-x64-gnu@0.2.3':
     optional: true
 
-  '@noxcturnal/noxcturnal-linux-x64-musl@0.1.5':
+  '@noxcturnal/noxcturnal-linux-x64-musl@0.2.3':
     optional: true
 
-  '@noxcturnal/noxcturnal-win32-arm64-msvc@0.1.5':
+  '@noxcturnal/noxcturnal-win32-arm64-msvc@0.2.3':
     optional: true
 
-  '@noxcturnal/noxcturnal-win32-x64-msvc@0.1.5':
+  '@noxcturnal/noxcturnal-win32-x64-msvc@0.2.3':
     optional: true
 
   '@oxc-project/types@0.154.0': {}
@@ -9244,7 +9244,7 @@ snapshots:
 
   jiti@2.6.1: {}
 
-  jotai@3.0.2(@types/react@19.3.4)(react@19.3.0):
+  jotai@3.1.0(@types/react@19.3.4)(react@19.3.0):
     optionalDependencies:
       '@types/react': 19.3.4
       react: 19.3.0
@@ -9896,19 +9896,19 @@ snapshots:
 
   normalize-path@3.0.0: {}
 
-  noxcturnal@0.1.5:
+  noxcturnal@0.2.3:
     dependencies:
       '@babel/code-frame': 7.29.7
       '@oxc-project/types': 0.154.0
     optionalDependencies:
-      '@noxcturnal/noxcturnal-darwin-arm64': 0.1.5
-      '@noxcturnal/noxcturnal-darwin-x64': 0.1.5
-      '@noxcturnal/noxcturnal-linux-arm64-gnu': 0.1.5
-      '@noxcturnal/noxcturnal-linux-arm64-musl': 0.1.5
-      '@noxcturnal/noxcturnal-linux-x64-gnu': 0.1.5
-      '@noxcturnal/noxcturnal-linux-x64-musl': 0.1.5
-      '@noxcturnal/noxcturnal-win32-arm64-msvc': 0.1.5
-      '@noxcturnal/noxcturnal-win32-x64-msvc': 0.1.5
+      '@noxcturnal/noxcturnal-darwin-arm64': 0.2.3
+      '@noxcturnal/noxcturnal-darwin-x64': 0.2.3
+      '@noxcturnal/noxcturnal-linux-arm64-gnu': 0.2.3
+      '@noxcturnal/noxcturnal-linux-arm64-musl': 0.2.3
+      '@noxcturnal/noxcturnal-linux-x64-gnu': 0.2.3
+      '@noxcturnal/noxcturnal-linux-x64-musl': 0.2.3
+      '@noxcturnal/noxcturnal-win32-arm64-msvc': 0.2.3
+      '@noxcturnal/noxcturnal-win32-x64-msvc': 0.2.3
 
   npm-package-arg@11.0.3:
     dependencies:
@@ -10843,7 +10843,7 @@ snapshots:
       '@types/istanbul-lib-coverage': 2.0.6
       convert-source-map: 2.0.0
 
-  valibot@1.5.0(typescript@6.0.3):
+  valibot@1.6.0(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
 
