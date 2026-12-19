@@ -229,6 +229,12 @@ const appConfig = ({ config }: ConfigContext): ExpoConfig => ({
         resizeMode: "contain",
       },
     ],
+    [
+      "expo-status-bar",
+      {
+        style: "light",
+      },
+    ],
     "./plugins/with-profileable",
     [
       "./plugins/with-abi-splits",
