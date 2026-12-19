@@ -37,11 +37,9 @@ export default defineConfig({
     "react-native/no-single-element-style-arrays": "error",
     "react-native/no-unused-styles": "warn",
     "react-native/sort-styles": "warn",
-    "react/function-component-definition": "off",
     "react/immutability": "off",
     "react/memo-dependencies": "off",
     "react/purity": "off",
     "react/refs": "off",
-    "typescript/no-use-before-define": ["error", { variables: false }],
   },
 });

@@ -331,7 +331,6 @@ export class AndroidForegroundDriver implements LiveActivityDriver {
   private supportsLiveUpdates = true;
   private hasExplicitSupportsLiveUpdates = false;
   private useChronometer = true;
-  private hasExplicitUseChronometer = false;
 
   constructor(options?: AndroidForegroundDriverOptions) {
     if (options?.supportsLiveUpdates !== undefined) {
@@ -340,13 +339,11 @@ export class AndroidForegroundDriver implements LiveActivityDriver {
     }
     if (options?.useChronometer !== undefined) {
       this.useChronometer = options.useChronometer;
-      this.hasExplicitUseChronometer = true;
     }
   }
 
   public setUseChronometer(enabled: boolean): void {
     this.useChronometer = enabled;
-    this.hasExplicitUseChronometer = true;
   }
 
   public getUseChronometer(): boolean {
