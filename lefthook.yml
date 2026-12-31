@@ -23,24 +23,15 @@ pre-commit:
             glob: ".maestro/**"
 
 pre-push:
-  parallel: true
+  piped: true
   jobs:
     - name: format-check
       run: ./node_modules/.bin/oxfmt --check --no-error-on-unmatched-pattern {push_files}
     - name: lint
       run: ./node_modules/.bin/oxlint {push_files}
       glob: "*.{js,jsx,cjs,mjs,ts,tsx}"
-    - name: related-tests
-      run: ./node_modules/.bin/jest --ci --bail --findRelatedTests {push_files} --passWithNoTests
-      glob: "*.{js,jsx,cjs,mjs,ts,tsx,json,jsonc}"
-    - name: config-full-tests
-      run: ./node_modules/.bin/jest --ci
-      glob:
-        - "package.json"
-        - "pnpm-lock.yaml"
-        - "jest.config.ts"
-        - "jest.setup.ts"
-        - ".maestro/**"
+    - name: test
+      run: node scripts/run-pre-push-tests.mjs {push_files}
 
 post-merge:
   jobs:
