@@ -66,9 +66,11 @@ export interface MeasureOptions {
   refreshRateHz?: 60 | 120;
   reporter?: (message: string) => void;
   scenarioPath: string;
+  shouldCompileArt?: boolean;
   /** @deprecated Use `shouldStabilize` instead. */
   shouldSkipStabilization?: boolean;
   shouldStabilize?: boolean;
+  shouldUseFlashlight?: boolean;
   shouldWarmup?: boolean;
 }
 
