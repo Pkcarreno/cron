@@ -177,6 +177,47 @@ const parseProfileAndTypeArgs = (
   return parseEngineAndGradleArgs(argv, currentIndex, options);
 };
 
+const KNOWN_BUILD_FLAGS = new Set([
+  "-h",
+  "--arch",
+  "--build-type",
+  "--clean",
+  "--commit",
+  "--device",
+  "--eas",
+  "--engine",
+  "--gradle",
+  "--help",
+  "--max-workers",
+  "--output",
+  "--profile",
+  "--source-artifact",
+  "--type",
+]);
+
+/**
+ * Formats CLI usage instructions for `perf:build`.
+ *
+ * @returns Help text documenting supported flags and defaults.
+ */
+export const formatBuildUsage = (): string =>
+  [
+    "Usage: pnpm perf:build [options]",
+    "",
+    "Options:",
+    "  --commit <sha>           Override git commit tag for artifact filename",
+    "  --output <dir>           Output directory (default: benchmark/outputs)",
+    "  --profile <name>         Build profile: preview | development | production",
+    "  --build-type <type>      Artifact type: apk | bundle (--type)",
+    "  --engine <gradle|eas>    Build engine (default: gradle; shorthand: --gradle, --eas)",
+    "  --arch <abi>             Target Android ABI (defaults to connected device or arm64-v8a)",
+    "  --device <serial>        Target ADB device serial for ABI detection",
+    "  --max-workers <count>    Override Gradle max workers",
+    "  --source-artifact <path> Copy an existing APK instead of rebuilding",
+    "  --clean                  Clear caches before building",
+    "  -h, --help               Show this help message and exit",
+  ].join("\n");
+
 /**
  * Parses CLI arguments into typed BuildOptions.
  *
@@ -191,41 +232,62 @@ const parseProfileAndTypeArgs = (
  * - `--arch <abi>` or `--arch=<abi>`
  * - `--device <serial>` or `--device=<serial>`
  * - `--max-workers <count>` or `--max-workers=<count>`
+ * - `-h` or `--help`
  *
  * @param argv - Argument array excluding node and script paths.
  * @returns Parsed build options.
  */
+const parseCoreBuildFlag = (
+  argv: string[],
+  currentIndex: number,
+  options: BuildOptions
+): number => {
+  const arg = argv[currentIndex] ?? "";
+  const [flagName = ""] = arg.split("=");
+
+  if (arg === "--help" || arg === "-h") {
+    options.shouldShowHelp = true;
+    return currentIndex;
+  }
+  if (arg === "--clean") {
+    options.shouldClean = true;
+    return currentIndex;
+  }
+
+  const commitFlag = readFlagValue(argv, currentIndex, "--commit");
+  if (commitFlag) {
+    options.customCommit = commitFlag.value;
+    return commitFlag.nextIndex;
+  }
+  const outputFlag = readFlagValue(argv, currentIndex, "--output");
+  if (outputFlag) {
+    options.outputDirectory = outputFlag.value;
+    return outputFlag.nextIndex;
+  }
+  const sourceArtifactFlag = readFlagValue(
+    argv,
+    currentIndex,
+    "--source-artifact"
+  );
+  if (sourceArtifactFlag) {
+    options.sourceArtifactPath = sourceArtifactFlag.value;
+    return sourceArtifactFlag.nextIndex;
+  }
+
+  if (arg.startsWith("-") && !KNOWN_BUILD_FLAGS.has(flagName)) {
+    options.unknownFlags = [...(options.unknownFlags ?? []), arg];
+    return currentIndex;
+  }
+
+  return parseProfileAndTypeArgs(argv, currentIndex, options);
+};
+
 export const parseBuildCliArgs = (argv: string[]): BuildOptions => {
   const options: BuildOptions = {};
   let i = 0;
 
   while (i < argv.length) {
-    const arg = argv[i] ?? "";
-
-    if (arg === "--clean") {
-      options.shouldClean = true;
-    } else if (arg.startsWith("--commit=")) {
-      options.customCommit = arg.slice("--commit=".length).trim();
-    } else if (arg === "--commit" && i + 1 < argv.length) {
-      i += 1;
-      options.customCommit = argv[i]?.trim();
-    } else if (arg.startsWith("--output=")) {
-      options.outputDirectory = arg.slice("--output=".length).trim();
-    } else if (arg === "--output" && i + 1 < argv.length) {
-      i += 1;
-      options.outputDirectory = argv[i]?.trim();
-    } else if (arg.startsWith("--source-artifact=")) {
-      options.sourceArtifactPath = arg
-        .slice("--source-artifact=".length)
-        .trim();
-    } else if (arg === "--source-artifact" && i + 1 < argv.length) {
-      i += 1;
-      options.sourceArtifactPath = argv[i]?.trim();
-    } else {
-      i = parseProfileAndTypeArgs(argv, i, options);
-    }
-
-    i += 1;
+    i = parseCoreBuildFlag(argv, i, options) + 1;
   }
 
   return options;
@@ -793,6 +855,16 @@ if (isDirectScriptExecution(import.meta.filename)) {
   void (async () => {
     try {
       const parsedOptions = parseBuildCliArgs(process.argv.slice(2));
+      if (parsedOptions.shouldShowHelp) {
+        console.log(formatBuildUsage());
+        process.exit(0);
+      }
+      if (parsedOptions.unknownFlags?.length) {
+        console.error(
+          `Unknown flag(s): ${parsedOptions.unknownFlags.join(", ")}\n\n${formatBuildUsage()}`
+        );
+        process.exit(1);
+      }
       const outcome = await runBuild(parsedOptions);
       process.exit(outcome.isSuccess ? 0 : 1);
     } catch (error) {

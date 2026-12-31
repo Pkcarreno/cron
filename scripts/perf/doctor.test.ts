@@ -6,6 +6,7 @@ import {
   checkDisplayRefreshRate,
   checkFlashlightInstalled,
   checkMaestroInstalled,
+  parseDoctorCliArgs,
   parseRefreshRate,
   runDoctor,
 } from "./doctor";
@@ -496,6 +497,14 @@ describe("Performance Doctor (scripts/perf/doctor)", () => {
 
       expect(outcome.isSuccess).toBe(false);
       expect(outcome.exitCode).toBe(DoctorExitCode.REFRESH_RATE_ERROR);
+    });
+
+    it("parses --help, -h, and unknown flags", () => {
+      expect(parseDoctorCliArgs(["--help"])).toEqual({ shouldShowHelp: true });
+      expect(parseDoctorCliArgs(["-h"])).toEqual({ shouldShowHelp: true });
+      expect(parseDoctorCliArgs(["--unknown", "-x"])).toEqual({
+        unknownFlags: ["--unknown", "-x"],
+      });
     });
   });
 });

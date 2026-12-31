@@ -737,5 +737,18 @@ Janky frames: 12 (1.00%)
         shouldCompileArt: false,
       });
     });
+
+    it("parses --help, -h, and records unknown flags without changing scenario default", () => {
+      expect(parseMeasureCliArgs(["--help"])).toMatchObject({
+        shouldShowHelp: true,
+      });
+      expect(parseMeasureCliArgs(["-h"])).toMatchObject({
+        shouldShowHelp: true,
+      });
+      expect(parseMeasureCliArgs(["--bogus", "--other=1"])).toMatchObject({
+        scenarioPath: ".maestro/perf/thumbwheel-scroll.yaml",
+        unknownFlags: ["--bogus", "--other=1"],
+      });
+    });
   });
 });

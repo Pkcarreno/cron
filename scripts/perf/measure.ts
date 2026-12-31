@@ -914,6 +914,31 @@ const CLI_FLAG_HANDLERS: Record<
 };
 
 /**
+ * Formats CLI usage instructions for `perf:measure`.
+ *
+ * @returns Help text documenting supported flags and defaults.
+ */
+export const formatMeasureUsage = (): string =>
+  [
+    "Usage: pnpm perf:measure [scenario] [options]",
+    "",
+    "Options:",
+    "  --scenario <path|name>  Maestro flow path or name under .maestro/perf/",
+    "  --commit <sha>          Override git commit tag for the result file",
+    "  --device <serial>       Target ADB device serial number",
+    "  --package <id>          Android package ID (default: com.pkcarreno.cron.preview)",
+    "  --refresh-rate <60|120> Target display refresh rate in Hz (default: 60)",
+    "  --iterations <count>    Measured iteration count (default: 10)",
+    "  --duration <ms>         Optional Flashlight capture duration",
+    "  --output <dir>          Output directory (default: benchmark/results)",
+    "  --no-stabilization      Skip hardware stabilization (--skip-stabilization)",
+    "  --no-warmup             Skip unmeasured warmup pass",
+    "  --skip-art-compile      Skip ART speed compilation (--no-art-compile)",
+    "  --skip-flashlight       Use native top/gfxinfo telemetry (--no-flashlight)",
+    "  -h, --help              Show this help message and exit",
+  ].join("\n");
+
+/**
  * Parses command line arguments into structured measurement options.
  *
  * @param args - Array of command line argument strings.
@@ -929,6 +954,12 @@ export const parseMeasureCliArgs = (args: string[]): ExtendedMeasureOptions => {
     const current = args[index];
     const next = args[index + 1];
 
+    if (current === "--help" || current === "-h") {
+      options.shouldShowHelp = true;
+      index += 1;
+      continue;
+    }
+
     if (current && current in CLI_FLAG_HANDLERS) {
       const handler = CLI_FLAG_HANDLERS[current];
       if (handler) {
@@ -937,7 +968,9 @@ export const parseMeasureCliArgs = (args: string[]): ExtendedMeasureOptions => {
       }
     }
 
-    if (current && !current.startsWith("-") && index === 0) {
+    if (current?.startsWith("-")) {
+      options.unknownFlags = [...(options.unknownFlags ?? []), current];
+    } else if (current && index === 0) {
       options.scenarioPath = current;
     }
     index += 1;
@@ -963,6 +996,16 @@ if (isDirectScriptExecution(import.meta.filename)) {
   void (async () => {
     try {
       const cliOptions = parseMeasureCliArgs(process.argv.slice(2));
+      if (cliOptions.shouldShowHelp) {
+        console.log(formatMeasureUsage());
+        process.exit(0);
+      }
+      if (cliOptions.unknownFlags?.length) {
+        console.error(
+          `Unknown flag(s): ${cliOptions.unknownFlags.join(", ")}\n\n${formatMeasureUsage()}`
+        );
+        process.exit(1);
+      }
       const result = await runMeasure(cliOptions);
       console.log(
         `\nMeasurement complete for ${result.scenario} (${result.commit}):`

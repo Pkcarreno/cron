@@ -522,6 +522,45 @@ export const formatDoctorReport = (results: CheckResult[]): string => {
   return outputLines.join("\n");
 };
 
+export interface DoctorCliOptions {
+  shouldShowHelp?: boolean;
+  unknownFlags?: string[];
+}
+
+/**
+ * Formats CLI usage instructions for `perf:doctor`.
+ *
+ * @returns Help text documenting supported flags.
+ */
+export const formatDoctorUsage = (): string =>
+  [
+    "Usage: pnpm perf:doctor [options]",
+    "",
+    "Checks ADB, connected Android device, locked display refresh rate,",
+    "Maestro CLI, and Flashlight CLI.",
+    "",
+    "Options:",
+    "  -h, --help  Show this help message and exit",
+  ].join("\n");
+
+/**
+ * Parses CLI arguments for `perf:doctor`.
+ *
+ * @param argv - Argument array excluding node and script paths.
+ * @returns Parsed CLI options including help and unknown flags.
+ */
+export const parseDoctorCliArgs = (argv: string[]): DoctorCliOptions => {
+  const options: DoctorCliOptions = {};
+  for (const arg of argv) {
+    if (arg === "--help" || arg === "-h") {
+      options.shouldShowHelp = true;
+    } else if (arg.startsWith("-")) {
+      options.unknownFlags = [...(options.unknownFlags ?? []), arg];
+    }
+  }
+  return options;
+};
+
 /**
  * Orchestrates all environment diagnostic checks and derives a granular process exit code.
  *
@@ -586,6 +625,17 @@ export const runDoctor = async (
 if (isDirectScriptExecution(import.meta.filename)) {
   void (async () => {
     try {
+      const cliOptions = parseDoctorCliArgs(process.argv.slice(2));
+      if (cliOptions.shouldShowHelp) {
+        console.log(formatDoctorUsage());
+        process.exit(DoctorExitCode.SUCCESS);
+      }
+      if (cliOptions.unknownFlags?.length) {
+        console.error(
+          `Unknown flag(s): ${cliOptions.unknownFlags.join(", ")}\n\n${formatDoctorUsage()}`
+        );
+        process.exit(DoctorExitCode.MISSING_CLI_TOOL);
+      }
       const outcome = await runDoctor();
       process.exit(outcome.exitCode);
     } catch (error) {

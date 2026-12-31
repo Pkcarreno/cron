@@ -70,8 +70,10 @@ export interface MeasureOptions {
   /** @deprecated Use `shouldStabilize` instead. */
   shouldSkipStabilization?: boolean;
   shouldStabilize?: boolean;
+  shouldShowHelp?: boolean;
   shouldUseFlashlight?: boolean;
   shouldWarmup?: boolean;
+  unknownFlags?: string[];
 }
 
 export type BuildEngine = "eas" | "gradle";
@@ -89,7 +91,9 @@ export interface BuildOptions {
   projectRoot?: string;
   reporter?: (message: string) => void;
   shouldClean?: boolean;
+  shouldShowHelp?: boolean;
   sourceArtifactPath?: string;
+  unknownFlags?: string[];
 }
 
 export interface BuildResult {
