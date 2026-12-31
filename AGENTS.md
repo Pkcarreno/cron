@@ -74,6 +74,15 @@ Operating reference for autonomous AI agents working in `cron`.
 - Avoid running concurrent native Android builds or parallel full Jest suites across multiple worktrees on memory-constrained hosts.
 - Keep machine-specific environment overrides (`TMPDIR`, `GRADLE_OPTS`, `CMAKE_BUILD_PARALLEL_LEVEL`) in git-ignored `mise.local.toml`.
 
+### Tool Call Latency Hygiene
+
+- Use `rg` or `git grep` for code searches. Do not run recursive `grep -rn .` or unscoped `find .` from the repository root because they scan `node_modules/` and `android/`.
+- Keep `.rgignore` updated so `rg` skips `.agents/`, generated native directories, and `pnpm-lock.yaml`.
+- Run targeted Jest test paths (or pure-TS unit tests when iterating on domain and script logic). Run the full `pnpm test` suite once before opening a pull request.
+- Batch GitHub CLI reads with `gh ... --json ...` instead of sequential per-item calls, and prefer `pull_request_*` tools when available.
+- Pass `--help` or inspect script flags before running `perf:measure` or `perf:build`. Do not run `perf:measure` without an explicit `--scenario` and iteration target.
+- Do not run a duplicate full `pnpm test` immediately before `git push` when Git hooks already verify the same tree.
+
 ---
 
 ## Architecture Overview

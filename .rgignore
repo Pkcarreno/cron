@@ -1,0 +1,10 @@
+.agents/
+.expo/
+.worktrees/
+android/
+benchmark/
+build/
+dist/
+ios/
+node_modules/
+pnpm-lock.yaml
