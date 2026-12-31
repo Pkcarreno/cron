@@ -6,7 +6,7 @@ pre-commit:
       stage_fixed: true
     - name: verify-code
       group:
-        parallel: false
+        parallel: true
         jobs:
           - name: typecheck
             run: pnpm typecheck
@@ -19,7 +19,7 @@ pre-commit:
             glob: ".maestro/**"
 
 pre-push:
-  parallel: false
+  parallel: true
   jobs:
     - name: lint
       run: pnpm lint {push_files}
