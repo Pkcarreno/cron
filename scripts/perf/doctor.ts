@@ -413,27 +413,24 @@ export const checkDisplayRefreshRate = async (
 
   const deviceArg = ["-s", deviceId];
 
-  const minResult = await executor("adb", [
-    ...deviceArg,
-    "shell",
-    "settings",
-    "get",
-    "system",
-    "min_refresh_rate",
-  ]);
-  const peakResult = await executor("adb", [
-    ...deviceArg,
-    "shell",
-    "settings",
-    "get",
-    "system",
-    "peak_refresh_rate",
-  ]);
-  const dumpsysResult = await executor("adb", [
-    ...deviceArg,
-    "shell",
-    "dumpsys",
-    "display",
+  const [minResult, peakResult, dumpsysResult] = await Promise.all([
+    executor("adb", [
+      ...deviceArg,
+      "shell",
+      "settings",
+      "get",
+      "system",
+      "min_refresh_rate",
+    ]),
+    executor("adb", [
+      ...deviceArg,
+      "shell",
+      "settings",
+      "get",
+      "system",
+      "peak_refresh_rate",
+    ]),
+    executor("adb", [...deviceArg, "shell", "dumpsys", "display"]),
   ]);
 
   const parsed = parseRefreshRate(dumpsysResult.stdout, {
@@ -522,6 +519,45 @@ export const formatDoctorReport = (results: CheckResult[]): string => {
   return outputLines.join("\n");
 };
 
+export interface DoctorCliOptions {
+  shouldShowHelp?: boolean;
+  unknownFlags?: string[];
+}
+
+/**
+ * Formats CLI usage instructions for `perf:doctor`.
+ *
+ * @returns Help text documenting supported flags.
+ */
+export const formatDoctorUsage = (): string =>
+  [
+    "Usage: pnpm perf:doctor [options]",
+    "",
+    "Checks ADB, connected Android device, locked display refresh rate,",
+    "Maestro CLI, and Flashlight CLI.",
+    "",
+    "Options:",
+    "  -h, --help  Show this help message and exit",
+  ].join("\n");
+
+/**
+ * Parses CLI arguments for `perf:doctor`.
+ *
+ * @param argv - Argument array excluding node and script paths.
+ * @returns Parsed CLI options including help and unknown flags.
+ */
+export const parseDoctorCliArgs = (argv: string[]): DoctorCliOptions => {
+  const options: DoctorCliOptions = {};
+  for (const arg of argv) {
+    if (arg === "--help" || arg === "-h") {
+      options.shouldShowHelp = true;
+    } else if (arg.startsWith("-")) {
+      options.unknownFlags = [...(options.unknownFlags ?? []), arg];
+    }
+  }
+  return options;
+};
+
 /**
  * Orchestrates all environment diagnostic checks and derives a granular process exit code.
  *
@@ -539,14 +575,24 @@ export const runDoctor = async (
   const executor = options.executor ?? defaultExecutor;
   const reporter = options.reporter ?? console.log;
 
-  const adbCheck = await checkAdbInstalled(executor);
-  const deviceCheck = await checkConnectedDevice(executor);
-  const displayCheck = await checkDisplayRefreshRate(
-    executor,
-    deviceCheck.deviceId
-  );
-  const maestroCheck = await checkMaestroInstalled(executor);
-  const flashlightCheck = await checkFlashlightInstalled(executor);
+  const checkDeviceAndDisplay = async (): Promise<
+    [DeviceCheckResult, CheckResult]
+  > => {
+    const deviceResult = await checkConnectedDevice(executor);
+    const displayResult = await checkDisplayRefreshRate(
+      executor,
+      deviceResult.deviceId
+    );
+    return [deviceResult, displayResult];
+  };
+
+  const [adbCheck, [deviceCheck, displayCheck], maestroCheck, flashlightCheck] =
+    await Promise.all([
+      checkAdbInstalled(executor),
+      checkDeviceAndDisplay(),
+      checkMaestroInstalled(executor),
+      checkFlashlightInstalled(executor),
+    ]);
 
   const results: CheckResult[] = [
     adbCheck,
@@ -586,6 +632,17 @@ export const runDoctor = async (
 if (isDirectScriptExecution(import.meta.filename)) {
   void (async () => {
     try {
+      const cliOptions = parseDoctorCliArgs(process.argv.slice(2));
+      if (cliOptions.shouldShowHelp) {
+        console.log(formatDoctorUsage());
+        process.exit(DoctorExitCode.SUCCESS);
+      }
+      if (cliOptions.unknownFlags?.length) {
+        console.error(
+          `Unknown flag(s): ${cliOptions.unknownFlags.join(", ")}\n\n${formatDoctorUsage()}`
+        );
+        process.exit(DoctorExitCode.MISSING_CLI_TOOL);
+      }
       const outcome = await runDoctor();
       process.exit(outcome.exitCode);
     } catch (error) {

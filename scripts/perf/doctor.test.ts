@@ -6,6 +6,7 @@ import {
   checkDisplayRefreshRate,
   checkFlashlightInstalled,
   checkMaestroInstalled,
+  parseDoctorCliArgs,
   parseRefreshRate,
   runDoctor,
 } from "./doctor";
@@ -496,6 +497,59 @@ describe("Performance Doctor (scripts/perf/doctor)", () => {
 
       expect(outcome.isSuccess).toBe(false);
       expect(outcome.exitCode).toBe(DoctorExitCode.REFRESH_RATE_ERROR);
+    });
+
+    it("runs independent diagnostic checks concurrently while preserving result order", async () => {
+      const startedCommands: string[] = [];
+      const { promise: barrier, resolve: releaseAll } =
+        Promise.withResolvers<boolean>();
+
+      const executor: CommandExecutor = async (command, args = []) => {
+        const fullCmd = [command, ...args].join(" ");
+        startedCommands.push(fullCmd);
+        if (startedCommands.length === 4) {
+          releaseAll(true);
+        }
+        if (
+          fullCmd === "adb version" ||
+          fullCmd === "adb devices" ||
+          fullCmd.startsWith("maestro ") ||
+          fullCmd.startsWith("flashlight ")
+        ) {
+          await barrier;
+        }
+        for (const [key, val] of Object.entries(validPassingResponses)) {
+          if (fullCmd.includes(key)) {
+            return val;
+          }
+        }
+        return { exitCode: 1, stderr: "mock miss", stdout: "" };
+      };
+
+      const outcome = await runDoctor({ executor, reporter: jest.fn() });
+
+      expect(outcome.isSuccess).toBe(true);
+      expect(outcome.results.map((entry) => entry.category)).toEqual([
+        "ADB CLI",
+        "Connected Device",
+        "Display Refresh Rate",
+        "Maestro CLI",
+        "Flashlight CLI",
+      ]);
+      expect(startedCommands.slice(0, 4)).toEqual([
+        "adb version",
+        "adb devices",
+        "maestro --version",
+        "flashlight -v",
+      ]);
+    });
+
+    it("parses --help, -h, and unknown flags", () => {
+      expect(parseDoctorCliArgs(["--help"])).toEqual({ shouldShowHelp: true });
+      expect(parseDoctorCliArgs(["-h"])).toEqual({ shouldShowHelp: true });
+      expect(parseDoctorCliArgs(["--unknown", "-x"])).toEqual({
+        unknownFlags: ["--unknown", "-x"],
+      });
     });
   });
 });

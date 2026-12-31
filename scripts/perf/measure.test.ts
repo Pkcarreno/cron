@@ -723,6 +723,34 @@ Janky frames: 12 (1.00%)
       expect(options.shouldStabilize).toBe(false);
     });
 
+    it("lockDisplayRefreshRate issues min and peak refresh rate writes in parallel", async () => {
+      const startedCommands: string[] = [];
+      const { promise: firstPromise, resolve: releaseFirst } =
+        Promise.withResolvers<{
+          exitCode: number;
+          stderr: string;
+          stdout: string;
+        }>();
+      let invocationCount = 0;
+
+      const executor: CommandExecutor = (command, args = []) => {
+        startedCommands.push([command, ...args].join(" "));
+        invocationCount += 1;
+        if (invocationCount === 1) {
+          return firstPromise;
+        }
+        releaseFirst({ exitCode: 0, stderr: "", stdout: "" });
+        return Promise.resolve({ exitCode: 0, stderr: "", stdout: "" });
+      };
+
+      await lockDisplayRefreshRate(executor, 60);
+
+      expect(startedCommands).toEqual([
+        "adb shell settings put system min_refresh_rate 60.0",
+        "adb shell settings put system peak_refresh_rate 60.0",
+      ]);
+    });
+
     it("parses --skip-flashlight, --no-flashlight, --skip-art-compile, and --no-art-compile flags", () => {
       expect(parseMeasureCliArgs(["--skip-flashlight"])).toMatchObject({
         shouldUseFlashlight: false,
@@ -735,6 +763,19 @@ Janky frames: 12 (1.00%)
       });
       expect(parseMeasureCliArgs(["--no-art-compile"])).toMatchObject({
         shouldCompileArt: false,
+      });
+    });
+
+    it("parses --help, -h, and records unknown flags without changing scenario default", () => {
+      expect(parseMeasureCliArgs(["--help"])).toMatchObject({
+        shouldShowHelp: true,
+      });
+      expect(parseMeasureCliArgs(["-h"])).toMatchObject({
+        shouldShowHelp: true,
+      });
+      expect(parseMeasureCliArgs(["--bogus", "--other=1"])).toMatchObject({
+        scenarioPath: ".maestro/perf/thumbwheel-scroll.yaml",
+        unknownFlags: ["--bogus", "--other=1"],
       });
     });
   });

@@ -256,6 +256,11 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       });
       expect(parseBuildCliArgs(["--max-workers=0"])).toEqual({});
       expect(parseBuildCliArgs(["--engine=invalid"])).toEqual({});
+      expect(parseBuildCliArgs(["--help"])).toEqual({ shouldShowHelp: true });
+      expect(parseBuildCliArgs(["-h"])).toEqual({ shouldShowHelp: true });
+      expect(parseBuildCliArgs(["--bogus", "--bad=1"])).toEqual({
+        unknownFlags: ["--bogus", "--bad=1"],
+      });
     });
   });
 
