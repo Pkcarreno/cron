@@ -40,9 +40,16 @@ Operating reference for autonomous AI agents working in `cron`.
 ### Structure & Modules
 
 - Import directly from leaf module files; avoid barrel re-export files (`index.ts`), except Expo Router route files (`app/**/index.tsx`) and screen root entries.
-- Colocate unit tests next to source files as `<filename>.test.ts` (e.g. `tick-engine.ts` → `tick-engine.test.ts`).
 - Prefer TypeScript `interface` for public module contracts and component props.
 - Consult the `typescript-advanced-types` skill when designing complex generics, mapped types, or utility types.
+
+### Testing
+
+- Colocate unit tests next to the source file as `<filename>.test.ts` or `<filename>.test.tsx`.
+- Test observable behavior that fails _red_ on a real regression: timer transitions, persistence contracts, parsers, gesture handoffs, and error paths.
+- Skip tests that mirror TypeScript types, static styles or copy, mock behavior, or React Native and Reanimated internals.
+- Delete tests when you remove a feature. Assert absence only for active invariants (permission gates, audio-focus isolation, mode-specific omissions), not removed features.
+- Synchronize async tests on promises, events, or `waitFor`, and drive time-based logic with `jest.useFakeTimers()`. Avoid real-clock sleeps.
 
 ### UI, Gestures & Motion
 
