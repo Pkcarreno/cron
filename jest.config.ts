@@ -5,6 +5,32 @@ import type { Config } from "jest";
 const BYTES_PER_GIB = 1024 ** 3;
 const GIB_PER_WORKER = 3;
 
+export const NODE_PROJECT_TEST_MATCH = [
+  "<rootDir>/app.config.test.ts",
+  "<rootDir>/jest.config.test.ts",
+  "<rootDir>/.maestro/**/*.test.ts",
+  "<rootDir>/plugins/**/*.test.ts",
+  "<rootDir>/scripts/**/*.test.ts",
+  "<rootDir>/helpers/timer/factory.test.ts",
+  "<rootDir>/helpers/timer/milestone-scheduler.test.ts",
+  "<rootDir>/helpers/timer/schemas.test.ts",
+  "<rootDir>/helpers/timer/strategies/**/*.test.ts",
+  "<rootDir>/helpers/timer/utils/**/*.test.ts",
+];
+
+const NODE_PROJECT_IGNORE_PATTERNS = [
+  "<rootDir>/app\\.config\\.test\\.ts$",
+  "<rootDir>/jest\\.config\\.test\\.ts$",
+  "<rootDir>/\\.maestro/.*\\.test\\.ts$",
+  "<rootDir>/plugins/.*\\.test\\.ts$",
+  "<rootDir>/scripts/.*\\.test\\.ts$",
+  "<rootDir>/helpers/timer/factory\\.test\\.ts$",
+  "<rootDir>/helpers/timer/milestone-scheduler\\.test\\.ts$",
+  "<rootDir>/helpers/timer/schemas\\.test\\.ts$",
+  "<rootDir>/helpers/timer/strategies/.*\\.test\\.ts$",
+  "<rootDir>/helpers/timer/utils/.*\\.test\\.ts$",
+];
+
 export interface MaxWorkersResolutionOptions {
   cpuCount?: number;
   envValue?: string;
@@ -50,17 +76,39 @@ export const resolveMaxWorkers = (
 
 const config: Config = {
   maxWorkers: resolveMaxWorkers(),
-  preset: "jest-expo",
-  setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
-  testPathIgnorePatterns: [
-    "/node_modules/",
-    "/.agents/",
-    "<rootDir>/.worktrees/",
-  ],
-  transformIgnorePatterns: [
-    "node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|jotai))",
-    "/node_modules/react-native-reanimated/plugin/",
-    "/node_modules/@react-native/babel-preset/",
+  projects: [
+    {
+      displayName: "node",
+      moduleNameMapper: {
+        "^@/(.*)$": "<rootDir>/$1",
+      },
+      testEnvironment: "node",
+      testMatch: NODE_PROJECT_TEST_MATCH,
+      testPathIgnorePatterns: [
+        "/node_modules/",
+        "/.agents/",
+        "<rootDir>/.worktrees/",
+      ],
+      transform: {
+        "^.+\\.[jt]sx?$": "<rootDir>/scripts/jest-esbuild-transformer.cjs",
+      },
+    },
+    {
+      displayName: "react-native",
+      preset: "jest-expo",
+      setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
+      testPathIgnorePatterns: [
+        "/node_modules/",
+        "/.agents/",
+        "<rootDir>/.worktrees/",
+        ...NODE_PROJECT_IGNORE_PATTERNS,
+      ],
+      transformIgnorePatterns: [
+        "node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|jotai))",
+        "/node_modules/react-native-reanimated/plugin/",
+        "/node_modules/@react-native/babel-preset/",
+      ],
+    },
   ],
   workerIdleMemoryLimit: "768MB",
 };
