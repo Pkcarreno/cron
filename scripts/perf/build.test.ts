@@ -8,7 +8,6 @@ import {
   isPathInsideDirectory,
   parseBuildArgs,
   parseBuildCliArgs,
-  resolveDefaultGradleMaxWorkers,
   resolveGradleArtifactCandidates,
   resolveGradleTask,
   runBuild,
@@ -261,12 +260,6 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
   });
 
   describe("Gradle build helpers", () => {
-    it("clamps default Gradle max workers between 2 and 4", () => {
-      expect(resolveDefaultGradleMaxWorkers(2)).toBe(2);
-      expect(resolveDefaultGradleMaxWorkers(6)).toBe(3);
-      expect(resolveDefaultGradleMaxWorkers(16)).toBe(4);
-    });
-
     it("detects connected device ABI via ADB and ignores unsupported values", async () => {
       const calls: RecordedCall[] = [];
       const executor = createMockExecutor(
@@ -833,6 +826,9 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       expect(gradleCall?.args).toContain(
         `-PreactNativeArchitectures=${DEFAULT_LOCAL_ARCHITECTURE}`
       );
+      expect(
+        gradleCall?.args.some((arg) => arg.startsWith("--max-workers="))
+      ).toBe(false);
     });
 
     it("passes --clean on prebuild when shouldClean is true and omits ABI flag for --arch all", async () => {

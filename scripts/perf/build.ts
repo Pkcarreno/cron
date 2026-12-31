@@ -234,17 +234,6 @@ export const parseBuildCliArgs = (argv: string[]): BuildOptions => {
 export const parseBuildArgs = parseBuildCliArgs;
 
 /**
- * Computes a bounded Gradle worker count for local builds.
- * Clamps between 2 and 4 workers to avoid memory saturation.
- *
- * @param cpuCount - Logical CPU count reported by the host.
- * @returns Bounded Gradle `--max-workers` value.
- */
-export const resolveDefaultGradleMaxWorkers = (
-  cpuCount: number = os.cpus().length
-): number => Math.max(2, Math.min(4, Math.floor(cpuCount / 2)));
-
-/**
  * Detects the primary CPU ABI of a connected Android device through ADB.
  *
  * @param executor - Command executor adapter.
@@ -619,16 +608,12 @@ const executeGradleBuild = async (
     };
   }
 
-  const maxWorkers = options.maxWorkers ?? resolveDefaultGradleMaxWorkers();
   const gradleTask = resolveGradleTask(profile, buildType);
   const gradlewPath = path.join(androidDirectory, getGradleWrapperName());
-  const gradleArgs = [
-    "-p",
-    androidDirectory,
-    gradleTask,
-    "--build-cache",
-    `--max-workers=${maxWorkers}`,
-  ];
+  const gradleArgs = ["-p", androidDirectory, gradleTask, "--build-cache"];
+  if (options.maxWorkers !== undefined) {
+    gradleArgs.push(`--max-workers=${options.maxWorkers}`);
+  }
   if (targetArchitecture) {
     gradleArgs.push(`-PreactNativeArchitectures=${targetArchitecture}`);
   }
