@@ -23,6 +23,7 @@ Operating reference for autonomous AI agents working in `cron`.
 - `pnpm perf:build`: Compile preview APK tagged by git commit into `benchmark/outputs/cron-<commit>.apk`.
 - `pnpm perf:measure`: Execute Flashlight benchmark with device stabilization into `benchmark/results/<scenario>-<commit>.json`.
 - `pnpm perf:compare`: Diff baseline vs candidate benchmark JSONs and output delta table with budget gate warnings.
+- `mise run android-stop`: Stop idle Gradle daemons to release JVM heap memory.
 
 ---
 
@@ -63,6 +64,15 @@ Operating reference for autonomous AI agents working in `cron`.
      - Jank Rate: $\le 2.0\%$ dropped frames.
      - JS Thread CPU: $\le 15.0\%$ during active gestures.
   6. Maintain `collapsable={false}` on parent containers designated with `testID` for Maestro interaction to prevent Fabric C++ view flattening. Consult ADR-0005.
+
+### Compute & Resource Hygiene
+
+- Run targeted Jest test files (`pnpm exec jest <path>`) during iterative edits. Run the full `pnpm test` suite once before committing or opening a pull request.
+- Avoid `pnpm prebuild --clean` unless native plugins, `app.config.ts`, or native dependencies changed. Reusing `android/` preserves Gradle and CMake incremental caches.
+- Scope local Android builds to one ABI (`-PreactNativeArchitectures=arm64-v8a --build-cache` or `EXPO_ANDROID_BUILD_ARCHS=arm64-v8a`) instead of compiling all architectures.
+- Stop idle Gradle daemons with `mise run android-stop` after native builds finish to reclaim host RAM.
+- Avoid running concurrent native Android builds or parallel full Jest suites across multiple worktrees on memory-constrained hosts.
+- Keep machine-specific environment overrides (`TMPDIR`, `GRADLE_OPTS`, `CMAKE_BUILD_PARALLEL_LEVEL`) in git-ignored `mise.local.toml`.
 
 ---
 
