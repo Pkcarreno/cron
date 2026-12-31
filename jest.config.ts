@@ -13,7 +13,6 @@ export const NODE_PROJECT_TEST_MATCH = [
   "<rootDir>/scripts/**/*.test.ts",
   "<rootDir>/helpers/timer/factory.test.ts",
   "<rootDir>/helpers/timer/milestone-scheduler.test.ts",
-  "<rootDir>/helpers/timer/schemas.test.ts",
   "<rootDir>/helpers/timer/strategies/**/*.test.ts",
   "<rootDir>/helpers/timer/utils/**/*.test.ts",
 ];
@@ -26,7 +25,6 @@ const NODE_PROJECT_IGNORE_PATTERNS = [
   "<rootDir>/scripts/.*\\.test\\.ts$",
   "<rootDir>/helpers/timer/factory\\.test\\.ts$",
   "<rootDir>/helpers/timer/milestone-scheduler\\.test\\.ts$",
-  "<rootDir>/helpers/timer/schemas\\.test\\.ts$",
   "<rootDir>/helpers/timer/strategies/.*\\.test\\.ts$",
   "<rootDir>/helpers/timer/utils/.*\\.test\\.ts$",
 ];

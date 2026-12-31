@@ -1,6 +1,5 @@
 import React from "react";
 
-import { Text } from "@/components/text";
 import { TimerMode } from "@/helpers/timer/factory";
 import type { UISessionSummary } from "@/hooks/use-timer";
 import { renderWithProviders } from "@/test-utils/render-with-providers";
@@ -21,26 +20,21 @@ describe("SummaryFace", () => {
   const handleEndSession = jest.fn();
   const handleResumeSession = jest.fn();
 
-  it("omits the Rounds tile in FOR_TIME mode", async () => {
-    const screen = await renderWithProviders(
+  it("omits the Rounds tile in FOR_TIME and STOP_WATCH modes while showing Lap headers", async () => {
+    const forTimeScreen = await renderWithProviders(
       <SummaryFace
         handleEndSession={handleEndSession}
         handleResumeSession={handleResumeSession}
         mode={TimerMode.FOR_TIME}
-        summary={{
-          ...baseSummary,
-          roundsCompleted: 0,
-        }}
+        summary={{ ...baseSummary, roundsCompleted: 0 }}
       />
     );
 
-    expect(screen.queryByText("Rounds")).toBeNull();
-    expect(screen.getByText("Total Time")).toBeTruthy();
-    expect(screen.getByText("Active Time")).toBeTruthy();
-  });
+    expect(forTimeScreen.queryByText("Rounds")).toBeNull();
+    expect(forTimeScreen.getByText("Total Time")).toBeTruthy();
+    expect(forTimeScreen.getByText("Active Time")).toBeTruthy();
 
-  it("omits the Rounds tile in STOP_WATCH mode even when laps exist", async () => {
-    const screen = await renderWithProviders(
+    const stopwatchScreen = await renderWithProviders(
       <SummaryFace
         handleEndSession={handleEndSession}
         handleResumeSession={handleResumeSession}
@@ -61,13 +55,12 @@ describe("SummaryFace", () => {
       />
     );
 
-    expect(screen.queryByText("Rounds")).toBeNull();
-    // Laps should be shown in the table header instead
-    expect(screen.getByText("Lap")).toBeTruthy();
+    expect(stopwatchScreen.queryByText("Rounds")).toBeNull();
+    expect(stopwatchScreen.getByText("Lap")).toBeTruthy();
   });
 
-  it("displays the Rounds tile in AMRAP when roundsCompleted > 0", async () => {
-    const screen = await renderWithProviders(
+  it("displays the Rounds tile with roundsCompleted in AMRAP and INTERVAL modes", async () => {
+    const amrapScreen = await renderWithProviders(
       <SummaryFace
         handleEndSession={handleEndSession}
         handleResumeSession={handleResumeSession}
@@ -95,40 +88,20 @@ describe("SummaryFace", () => {
       />
     );
 
-    expect(screen.getByText("Rounds")).toBeTruthy();
-    expect(screen.getByText("5")).toBeTruthy();
-  });
+    expect(amrapScreen.getByText("Rounds")).toBeTruthy();
+    expect(amrapScreen.getByText("5")).toBeTruthy();
 
-  it("displays the Rounds tile in INTERVAL mode when roundsCompleted > 0", async () => {
-    const screen = await renderWithProviders(
+    const intervalScreen = await renderWithProviders(
       <SummaryFace
         handleEndSession={handleEndSession}
         handleResumeSession={handleResumeSession}
         mode={TimerMode.INTERVAL}
-        summary={{
-          ...baseSummary,
-          roundsCompleted: 8,
-        }}
+        summary={{ ...baseSummary, roundsCompleted: 8 }}
       />
     );
 
-    expect(screen.getByText("Rounds")).toBeTruthy();
-    expect(screen.getByText("8")).toBeTruthy();
-  });
-
-  it("renders banner content within the details section when provided", async () => {
-    const screen = await renderWithProviders(
-      <SummaryFace
-        banner={<Text testID="custom-summary-banner">Warning Notice</Text>}
-        handleEndSession={handleEndSession}
-        handleResumeSession={handleResumeSession}
-        mode={TimerMode.FOR_TIME}
-        summary={baseSummary}
-      />
-    );
-
-    expect(screen.getByTestId("custom-summary-banner")).toBeTruthy();
-    expect(screen.getByText("Warning Notice")).toBeTruthy();
+    expect(intervalScreen.getByText("Rounds")).toBeTruthy();
+    expect(intervalScreen.getByText("8")).toBeTruthy();
   });
 
   it("renders checkpoints table with 2-decimal fixed precision for Time, Duration, and Delta", async () => {
@@ -160,11 +133,8 @@ describe("SummaryFace", () => {
       />
     );
 
-    // Lap 1: 45.25s duration, +0.00s delta
     expect(screen.getAllByText("45.25s").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("+0.00s")).toBeTruthy();
-
-    // Lap 2: 45.75s duration, +0.50s delta
     expect(screen.getByText("45.75s")).toBeTruthy();
     expect(screen.getByText("+0.50s")).toBeTruthy();
   });

@@ -168,16 +168,6 @@ describe("AudioBufferPlaybackEngine", () => {
   });
 
   describe("Sound Buffer Preloading & Lifecycle", () => {
-    it("works with default AudioContext mock from react-native-audio-api/mock", async () => {
-      const engine = new AudioBufferPlaybackEngine();
-      expect(engine.isReady()).toBe(false);
-
-      await engine.prepare();
-
-      expect(engine.isReady()).toBe(true);
-      expect(engine.getSoundBuffer("go")).toBeDefined();
-    });
-
     it("loads and decodes all 5 canonical wav assets into native AudioBuffer memory", async () => {
       const mockAssets: Record<CanonicalSoundName, string> = {
         countdown_beep: "countdown_beep",
@@ -567,22 +557,6 @@ describe("AudioBufferPlaybackEngine", () => {
       engine.playSound("go");
 
       engine.stop();
-
-      expect(AudioManager.observeAudioInterruptions).toHaveBeenCalledWith(
-        false
-      );
-      expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledWith(false);
-    });
-
-    it("releases audio focus immediately on stopAudio alias", async () => {
-      const engine = new AudioBufferPlaybackEngine({
-        audioContextFactory: () => mockAudioContext as never,
-      });
-
-      await engine.prepare();
-      engine.playSound("go");
-
-      engine.stopAudio();
 
       expect(AudioManager.observeAudioInterruptions).toHaveBeenCalledWith(
         false

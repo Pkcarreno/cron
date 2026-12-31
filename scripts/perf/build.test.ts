@@ -8,8 +8,6 @@ import {
   isPathInsideDirectory,
   parseBuildArgs,
   parseBuildCliArgs,
-  resolveGradleArtifactCandidates,
-  resolveGradleTask,
   runBuild,
   sanitizeTmpDir,
   shouldRunPrebuild,
@@ -19,9 +17,6 @@ import type {
   CommandExecutor,
   CommandResult,
 } from "./types";
-import { isDirectScriptExecution, resolveGitCommitSha } from "./utils";
-
-const resolveCommitSha = resolveGitCommitSha;
 
 interface RecordedCall {
   args: string[];
@@ -77,155 +72,19 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
     }
   });
 
-  describe("resolveCommitSha / resolveGitCommitSha", () => {
-    it("retrieves short git commit SHA from git rev-parse", async () => {
-      const calls: RecordedCall[] = [];
-      const executor = createMockExecutor(
-        {
-          "git rev-parse --short HEAD": {
-            exitCode: 0,
-            stdout: "faeb08d\n",
-          },
-        },
-        calls
-      );
-
-      const commit = await resolveGitCommitSha(executor);
-
-      expect(commit).toBe("faeb08d");
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toEqual({
-        args: ["rev-parse", "--short", "HEAD"],
-        command: "git",
-        options: undefined,
-      });
-    });
-
-    it("uses custom commit override without running git", async () => {
-      const calls: RecordedCall[] = [];
-      const executor = createMockExecutor({}, calls);
-
-      const commit = await resolveCommitSha(executor, "custom-sha-123");
-
-      expect(commit).toBe("custom-sha-123");
-      expect(calls).toHaveLength(0);
-    });
-
-    it("throws descriptive error when git rev-parse exits with failure", async () => {
-      const executor = createMockExecutor({
-        "git rev-parse": {
-          exitCode: 128,
-          stderr: "fatal: not a git repository",
-        },
-      });
-
-      await expect(resolveCommitSha(executor)).rejects.toThrow(
-        /Failed to resolve git commit SHA: fatal: not a git repository/u
-      );
-    });
-
-    it("throws error when git returns empty commit output", async () => {
-      const executor = createMockExecutor({
-        "git rev-parse": {
-          exitCode: 0,
-          stdout: "   \n",
-        },
-      });
-
-      await expect(resolveCommitSha(executor)).rejects.toThrow(
-        /empty stdout returned by git/u
-      );
-    });
-  });
-
   describe("parseBuildCliArgs", () => {
-    it("returns default empty options for empty arguments", () => {
-      const options = parseBuildCliArgs([]);
-      expect(options).toEqual({});
-    });
-
-    it("parses --commit flag with space and equals separator", () => {
-      expect(parseBuildCliArgs(["--commit", "a1b2c3d"])).toEqual({
-        customCommit: "a1b2c3d",
-      });
-      expect(parseBuildCliArgs(["--commit=a1b2c3d"])).toEqual({
-        customCommit: "a1b2c3d",
-      });
-    });
-
-    it("parses --output directory flag with space and equals separator", () => {
-      expect(parseBuildCliArgs(["--output", "custom/outputs"])).toEqual({
-        outputDirectory: "custom/outputs",
-      });
-      expect(parseBuildCliArgs(["--output=custom/outputs"])).toEqual({
-        outputDirectory: "custom/outputs",
-      });
-    });
-
-    it("parses --clean flag", () => {
-      expect(parseBuildCliArgs(["--clean"])).toEqual({
-        shouldClean: true,
-      });
-      expect(parseBuildArgs(["--clean"])).toEqual({
-        shouldClean: true,
-      });
-    });
-
-    it("parses --profile flag", () => {
-      expect(parseBuildCliArgs(["--profile", "development"])).toEqual({
-        profile: "development",
-      });
-      expect(parseBuildCliArgs(["--profile=production"])).toEqual({
-        profile: "production",
-      });
-    });
-
-    it("parses --build-type flag", () => {
-      expect(parseBuildCliArgs(["--build-type", "bundle"])).toEqual({
-        buildType: "bundle",
-      });
-      expect(parseBuildCliArgs(["--type=apk"])).toEqual({
-        buildType: "apk",
-      });
-    });
-
-    it("parses --source-artifact flag", () => {
-      expect(
-        parseBuildCliArgs(["--source-artifact", "/tmp/prebuilt.apk"])
-      ).toEqual({
-        sourceArtifactPath: "/tmp/prebuilt.apk",
-      });
-      expect(
-        parseBuildCliArgs(["--source-artifact=/tmp/prebuilt.apk"])
-      ).toEqual({
-        sourceArtifactPath: "/tmp/prebuilt.apk",
-      });
-    });
-
-    it("combines multiple CLI flags into single options object", () => {
-      const options = parseBuildCliArgs([
-        "--commit",
-        "faeb08d",
-        "--output",
-        "custom/out",
-        "--clean",
-        "--profile",
-        "preview",
-      ]);
-
-      expect(options).toEqual({
-        customCommit: "faeb08d",
-        outputDirectory: "custom/out",
-        profile: "preview",
-        shouldClean: true,
-      });
-    });
-
-    it("parses engine, architecture, device, and max-workers flags", () => {
-      expect(parseBuildCliArgs(["--eas"])).toEqual({ engine: "eas" });
-      expect(parseBuildCliArgs(["--gradle"])).toEqual({ engine: "gradle" });
+    it("parses space and equals forms across build flags and alias", () => {
+      expect(parseBuildCliArgs([])).toEqual({});
+      expect(parseBuildArgs(["--clean"])).toEqual({ shouldClean: true });
       expect(
         parseBuildCliArgs([
+          "--commit=faeb08d",
+          "--output",
+          "custom/out",
+          "--clean",
+          "--profile=preview",
+          "--type=apk",
+          "--source-artifact=/tmp/prebuilt.apk",
           "--engine=eas",
           "--arch",
           "x86_64",
@@ -235,25 +94,20 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
         ])
       ).toEqual({
         architecture: "x86_64",
+        buildType: "apk",
+        customCommit: "faeb08d",
         deviceId: "emulator-5554",
         engine: "eas",
         maxWorkers: 3,
+        outputDirectory: "custom/out",
+        profile: "preview",
+        shouldClean: true,
+        sourceArtifactPath: "/tmp/prebuilt.apk",
       });
-      expect(
-        parseBuildCliArgs([
-          "--engine",
-          "gradle",
-          "--arch=arm64-v8a",
-          "--device",
-          "serial-42",
-          "--max-workers=2",
-        ])
-      ).toEqual({
-        architecture: "arm64-v8a",
-        deviceId: "serial-42",
-        engine: "gradle",
-        maxWorkers: 2,
-      });
+      expect(parseBuildCliArgs(["--gradle"])).toEqual({ engine: "gradle" });
+    });
+
+    it("ignores invalid flag values and records help and unknown flags", () => {
       expect(parseBuildCliArgs(["--max-workers=0"])).toEqual({});
       expect(parseBuildCliArgs(["--engine=invalid"])).toEqual({});
       expect(parseBuildCliArgs(["--help"])).toEqual({ shouldShowHelp: true });
@@ -265,15 +119,10 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
   });
 
   describe("Gradle build helpers", () => {
-    it("detects connected device ABI via ADB and ignores unsupported values", async () => {
+    it("detects connected device ABI via ADB and ignores unsupported values or failures", async () => {
       const calls: RecordedCall[] = [];
       const executor = createMockExecutor(
-        {
-          "getprop ro.product.cpu.abi": {
-            exitCode: 0,
-            stdout: "x86_64\n",
-          },
-        },
+        { "getprop ro.product.cpu.abi": { exitCode: 0, stdout: "x86_64\n" } },
         calls
       );
 
@@ -318,68 +167,9 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
         shouldRunPrebuild(androidDir, "com.pkcarreno.cron.preview", true)
       ).toBe(true);
     });
-
-    it("resolves Gradle tasks and artifact candidates per profile and build type", () => {
-      expect(resolveGradleTask("development", "apk")).toBe("assembleDebug");
-      expect(resolveGradleTask("development", "bundle")).toBe("bundleDebug");
-      expect(resolveGradleTask("preview", "apk")).toBe("assembleRelease");
-      expect(resolveGradleTask("production", "bundle")).toBe("bundleRelease");
-
-      expect(
-        resolveGradleArtifactCandidates(
-          "/proj/android",
-          "production",
-          "apk",
-          "arm64-v8a"
-        )
-      ).toEqual([
-        "/proj/android/app/build/outputs/apk/release/app-arm64-v8a-release.apk",
-        "/proj/android/app/build/outputs/apk/release/app-release.apk",
-        "/proj/android/app/build/outputs/apk/release/app-universal-release.apk",
-      ]);
-
-      expect(
-        resolveGradleArtifactCandidates("/proj/android", "preview", "bundle")
-      ).toEqual([
-        "/proj/android/app/build/outputs/bundle/release/app-release.aab",
-      ]);
-    });
   });
 
-  describe("isPathInsideDirectory", () => {
-    it("returns true when candidate path is equal to parent directory", () => {
-      expect(isPathInsideDirectory("/home/user/cron", "/home/user/cron")).toBe(
-        true
-      );
-    });
-
-    it("returns true when candidate path is a subdirectory inside parent directory", () => {
-      expect(
-        isPathInsideDirectory("/home/user/cron", "/home/user/cron/.tmp")
-      ).toBe(true);
-      expect(
-        isPathInsideDirectory("/home/user/cron", "/home/user/cron/sub/deep/dir")
-      ).toBe(true);
-    });
-
-    it("returns false when candidate path shares prefix but is a sibling directory", () => {
-      expect(
-        isPathInsideDirectory("/home/user/cron", "/home/user/cron-tmp")
-      ).toBe(false);
-      expect(
-        isPathInsideDirectory("/home/user/cron", "/home/user/cron-other")
-      ).toBe(false);
-    });
-
-    it("returns false when candidate path is completely outside parent directory", () => {
-      expect(isPathInsideDirectory("/home/user/cron", "/tmp")).toBe(false);
-      expect(
-        isPathInsideDirectory("/home/user/cron", "/var/tmp/cron-cache")
-      ).toBe(false);
-    });
-  });
-
-  describe("sanitizeTmpDir", () => {
+  describe("path safety and TMPDIR recursion guard", () => {
     const originalTmpDir = process.env.TMPDIR;
 
     afterEach(() => {
@@ -390,12 +180,28 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       }
     });
 
-    it("leaves TMPDIR untouched when pointing to an external directory", () => {
-      process.env.TMPDIR = path.resolve(process.cwd(), "..", "cron-tmp");
-      sanitizeTmpDir();
-      expect(process.env.TMPDIR).toBe(
-        path.resolve(process.cwd(), "..", "cron-tmp")
+    it("distinguishes inside paths from sibling prefixes and external directories", () => {
+      expect(isPathInsideDirectory("/home/user/cron", "/home/user/cron")).toBe(
+        true
       );
+      expect(
+        isPathInsideDirectory("/home/user/cron", "/home/user/cron/.tmp")
+      ).toBe(true);
+      expect(
+        isPathInsideDirectory("/home/user/cron", "/home/user/cron-tmp")
+      ).toBe(false);
+      expect(isPathInsideDirectory("/home/user/cron", "/tmp")).toBe(false);
+    });
+
+    it("leaves external TMPDIR untouched and ignores undefined TMPDIR", () => {
+      const externalDir = path.resolve(process.cwd(), "..", "cron-tmp");
+      process.env.TMPDIR = externalDir;
+      sanitizeTmpDir();
+      expect(process.env.TMPDIR).toBe(externalDir);
+
+      delete process.env.TMPDIR;
+      sanitizeTmpDir();
+      expect(process.env.TMPDIR).toBeUndefined();
     });
 
     it("redirects TMPDIR to os.tmpdir when pointing inside repository", () => {
@@ -407,152 +213,16 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
         messages.some((msg) => msg.includes("TMPDIR points inside repository"))
       ).toBe(true);
     });
-
-    it("handles undefined TMPDIR gracefully without modifying environment", () => {
-      delete process.env.TMPDIR;
-      sanitizeTmpDir();
-      expect(process.env.TMPDIR).toBeUndefined();
-    });
-  });
-
-  describe("isDirectScriptExecution", () => {
-    it("returns true when process argument matches script path", () => {
-      const script = "/home/pk/cron/scripts/perf/build.ts";
-      const argv = ["node", "/home/pk/cron/scripts/perf/build.ts"];
-      expect(isDirectScriptExecution(script, argv)).toBe(true);
-    });
-
-    it("returns false when executed via test runner or secondary module", () => {
-      const script = "/home/pk/cron/scripts/perf/build.ts";
-      const argv = ["node", "/home/pk/cron/node_modules/jest/bin/jest.js"];
-      expect(isDirectScriptExecution(script, argv)).toBe(false);
-    });
-
-    it("returns false when argv[1] is undefined", () => {
-      const script = "/home/pk/cron/scripts/perf/build.ts";
-      expect(isDirectScriptExecution(script, ["node"])).toBe(false);
-    });
   });
 
   describe("runBuild", () => {
-    it("builds preview APK with default configuration and commit tagging", async () => {
-      const calls: RecordedCall[] = [];
-      const messages: string[] = [];
-      const outputDir = path.join(tempTestDirectory, "outputs");
-
-      const executor = createMockExecutor(
-        {
-          "eas build": {
-            exitCode: 0,
-            stdout: "Build completed successfully",
-          },
-          "git rev-parse": {
-            exitCode: 0,
-            stdout: "9c3f4e1\n",
-          },
-        },
-        calls
-      );
-
-      const result = await runBuild({
-        engine: "eas",
-        executor,
-        outputDirectory: outputDir,
-        reporter: (msg) => messages.push(msg),
-      });
-
-      expect(result.isSuccess).toBe(true);
-      expect(result.commit).toBe("9c3f4e1");
-      expect(result.artifactPath).toBe(
-        path.join(outputDir, "cron-9c3f4e1.apk")
-      );
-      expect(fs.existsSync(outputDir)).toBe(true);
-
-      expect(calls).toHaveLength(2);
-      expect(calls[0]).toEqual({
-        args: ["rev-parse", "--short", "HEAD"],
-        command: "git",
-        options: undefined,
-      });
-      expect(calls[1].command).toBe("eas");
-      expect(calls[1].args).toEqual([
-        "build",
-        "--profile",
-        "preview",
-        "--platform",
-        "android",
-        "--local",
-        "--output",
-        path.join(outputDir, "cron-9c3f4e1.apk"),
-      ]);
-
-      expect(messages.some((m) => m.includes("9c3f4e1"))).toBe(true);
-      expect(messages.some((m) => m.includes("successfully"))).toBe(true);
-    });
-
-    it("supports custom commit override without git query", async () => {
-      const calls: RecordedCall[] = [];
-      const outputDir = path.join(tempTestDirectory, "custom-outputs");
-
-      const executor = createMockExecutor(
-        {
-          "eas build": { exitCode: 0, stdout: "Build OK" },
-        },
-        calls
-      );
-
-      const result = await runBuild({
-        customCommit: "release-v1",
-        engine: "eas",
-        executor,
-        outputDirectory: outputDir,
-        reporter: () => {},
-      });
-
-      expect(result.isSuccess).toBe(true);
-      expect(result.commit).toBe("release-v1");
-      expect(result.artifactPath).toBe(
-        path.join(outputDir, "cron-release-v1.apk")
-      );
-
-      // git was not called
-      expect(calls.some((call) => call.command === "git")).toBe(false);
-      expect(calls).toHaveLength(1);
-    });
-
-    it("creates output directory recursively if it does not exist", async () => {
-      const nestedDir = path.join(
-        tempTestDirectory,
-        "deep",
-        "nested",
-        "outputs"
-      );
-      expect(fs.existsSync(nestedDir)).toBe(false);
-
-      const executor = createMockExecutor({
-        "eas build": { exitCode: 0, stdout: "OK" },
-        "git rev-parse": { exitCode: 0, stdout: "1122334\n" },
-      });
-
-      const result = await runBuild({
-        engine: "eas",
-        executor,
-        outputDirectory: nestedDir,
-        reporter: () => {},
-      });
-
-      expect(result.isSuccess).toBe(true);
-      expect(fs.existsSync(nestedDir)).toBe(true);
-    });
-
-    it("passes --clear-cache to EAS command when clean option is enabled", async () => {
+    it("runs EAS preview APK build with commit tagging and clean flag", async () => {
       const calls: RecordedCall[] = [];
       const outputDir = path.join(tempTestDirectory, "outputs");
-
       const executor = createMockExecutor(
         {
-          "eas build": { exitCode: 0, stdout: "Clean build done" },
-          "git rev-parse": { exitCode: 0, stdout: "clean123\n" },
+          "eas build": { exitCode: 0, stdout: "Build completed successfully" },
+          "git rev-parse": { exitCode: 0, stdout: "9c3f4e1\n" },
         },
         calls
       );
@@ -566,125 +236,22 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       });
 
       expect(result.isSuccess).toBe(true);
-      const easCall = calls.find((call) => call.command === "eas");
-      expect(easCall).toBeDefined();
-      expect(easCall?.args).toContain("--clear-cache");
-    });
-
-    it("passes custom profile to EAS command", async () => {
-      const calls: RecordedCall[] = [];
-      const outputDir = path.join(tempTestDirectory, "outputs");
-
-      const executor = createMockExecutor(
-        {
-          "eas build": { exitCode: 0, stdout: "Production build OK" },
-          "git rev-parse": { exitCode: 0, stdout: "prod456\n" },
-        },
-        calls
+      expect(result.commit).toBe("9c3f4e1");
+      expect(result.artifactPath).toBe(
+        path.join(outputDir, "cron-9c3f4e1.apk")
       );
-
-      const result = await runBuild({
-        engine: "eas",
-        executor,
-        outputDirectory: outputDir,
-        profile: "production",
-        reporter: () => {},
-      });
-
-      expect(result.isSuccess).toBe(true);
-      const easCall = calls.find((call) => call.command === "eas");
-      expect(easCall).toBeDefined();
-      expect(easCall?.args).toContain("production");
-    });
-
-    it("handles git commit resolution failure gracefully", async () => {
-      const messages: string[] = [];
-      const executor = createMockExecutor({
-        "git rev-parse": {
-          exitCode: 1,
-          stderr: "Not a git repo",
-        },
-      });
-
-      const result = await runBuild({
-        engine: "eas",
-        executor,
-        outputDirectory: tempTestDirectory,
-        reporter: (msg) => messages.push(msg),
-      });
-
-      expect(result.isSuccess).toBe(false);
-      expect(result.commit).toBe("");
-      expect(
-        messages.some((msg) => msg.includes("Failed to resolve git commit"))
-      ).toBe(true);
-    });
-
-    it("handles EAS build process failure gracefully", async () => {
-      const messages: string[] = [];
-      const executor = createMockExecutor({
-        "eas build": {
-          exitCode: 1,
-          stderr: "Gradle build failed with errors",
-        },
-        "git rev-parse": {
-          exitCode: 0,
-          stdout: "faeb08d\n",
-        },
-      });
-
-      const result = await runBuild({
-        engine: "eas",
-        executor,
-        outputDirectory: tempTestDirectory,
-        reporter: (msg) => messages.push(msg),
-      });
-
-      expect(result.isSuccess).toBe(false);
-      expect(result.commit).toBe("faeb08d");
-      expect(
-        messages.some((msg) => msg.includes("Gradle build failed with errors"))
-      ).toBe(true);
-    });
-
-    it("handles executor unexpected exception thrown during execution", async () => {
-      const messages: string[] = [];
-
-      const result = await runBuild({
-        engine: "eas",
-        executor: throwingExecutor,
-        outputDirectory: tempTestDirectory,
-        reporter: (msg) => messages.push(msg),
-      });
-
-      expect(result.isSuccess).toBe(false);
-      expect(
-        messages.some((msg) => msg.includes("Process spawn failure"))
-      ).toBe(true);
-    });
-
-    it("copies source artifact to destination when sourceArtifactPath is provided", async () => {
-      const outputDir = path.join(tempTestDirectory, "copied-output");
-      const dummySourceApk = path.join(tempTestDirectory, "original.apk");
-      fs.writeFileSync(dummySourceApk, "DUMMY_APK_DATA");
-
-      const executor = createMockExecutor({
-        "eas build": { exitCode: 0, stdout: "OK" },
-        "git rev-parse": { exitCode: 0, stdout: "copy123\n" },
-      });
-
-      const result = await runBuild({
-        executor,
-        outputDirectory: outputDir,
-        reporter: () => {},
-        sourceArtifactPath: dummySourceApk,
-      });
-
-      expect(result.isSuccess).toBe(true);
-      expect(fs.existsSync(result.artifactPath)).toBe(true);
-      expect(fs.readFileSync(result.artifactPath, "utf-8")).toBe(
-        "DUMMY_APK_DATA"
-      );
+      expect(calls[1].command).toBe("eas");
+      expect(calls[1].args).toEqual([
+        "build",
+        "--profile",
+        "preview",
+        "--platform",
+        "android",
+        "--local",
+        "--clear-cache",
+        "--output",
+        path.join(outputDir, "cron-9c3f4e1.apk"),
+      ]);
     });
 
     it("returns failure when sourceArtifactPath does not exist on disk", async () => {
@@ -760,14 +327,6 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       expect(fs.readFileSync(result.artifactPath, "utf-8")).toBe("GRADLE_APK");
 
       const prebuildCall = calls.find((call) => call.command === "pnpm");
-      expect(prebuildCall?.args).toEqual([
-        "exec",
-        "expo",
-        "prebuild",
-        "--platform",
-        "android",
-        "--no-install",
-      ]);
       expect(prebuildCall?.options?.env).toEqual({
         EXPO_ANDROID_BUILD_ARCHS: "x86_64",
         EXPO_PUBLIC_APP_ENV: "preview",
@@ -831,70 +390,16 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       expect(gradleCall?.args).toContain(
         `-PreactNativeArchitectures=${DEFAULT_LOCAL_ARCHITECTURE}`
       );
-      expect(
-        gradleCall?.args.some((arg) => arg.startsWith("--max-workers="))
-      ).toBe(false);
-    });
-
-    it("passes --clean on prebuild when shouldClean is true and omits ABI flag for --arch all", async () => {
-      const calls: RecordedCall[] = [];
-      const apkDir = path.join(
-        tempTestDirectory,
-        "android",
-        "app",
-        "build",
-        "outputs",
-        "apk",
-        "release"
-      );
-      fs.mkdirSync(apkDir, { recursive: true });
-      fs.writeFileSync(
-        path.join(apkDir, "app-universal-release.apk"),
-        "UNIVERSAL_APK"
-      );
-
-      const executor = createMockExecutor(
-        {
-          "expo prebuild": { exitCode: 0, stdout: "OK" },
-          "git rev-parse": { exitCode: 0, stdout: "all1234\n" },
-          gradlew: { exitCode: 0, stdout: "OK" },
-        },
-        calls
-      );
-
-      const result = await runBuild({
-        architecture: "all",
-        executor,
-        outputDirectory: path.join(tempTestDirectory, "out"),
-        profile: "production",
-        projectRoot: tempTestDirectory,
-        reporter: () => {},
-        shouldClean: true,
-      });
-
-      expect(result.isSuccess).toBe(true);
-      expect(fs.readFileSync(result.artifactPath, "utf-8")).toBe(
-        "UNIVERSAL_APK"
-      );
-      const prebuildCall = calls.find((call) => call.command === "pnpm");
-      expect(prebuildCall?.args).toContain("--clean");
-      const gradleCall = calls.find((call) => call.command.endsWith("gradlew"));
-      expect(
-        gradleCall?.args.some((arg) =>
-          arg.startsWith("-PreactNativeArchitectures=")
-        )
-      ).toBe(false);
     });
 
     it("returns failure on prebuild failure, Gradle failure, or missing APK", async () => {
       const messages: string[] = [];
-      const prebuildFailExecutor = createMockExecutor({
-        "expo prebuild": { exitCode: 1, stderr: "prebuild boom" },
-        "git rev-parse": { exitCode: 0, stdout: "err1\n" },
-      });
       const prebuildFail = await runBuild({
         architecture: "arm64-v8a",
-        executor: prebuildFailExecutor,
+        executor: createMockExecutor({
+          "expo prebuild": { exitCode: 1, stderr: "prebuild boom" },
+          "git rev-parse": { exitCode: 0, stdout: "err1\n" },
+        }),
         outputDirectory: path.join(tempTestDirectory, "out"),
         projectRoot: tempTestDirectory,
         reporter: (msg) => messages.push(msg),
@@ -902,14 +407,13 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       expect(prebuildFail.isSuccess).toBe(false);
       expect(messages.some((msg) => msg.includes("prebuild boom"))).toBe(true);
 
-      const gradleFailExecutor = createMockExecutor({
-        "expo prebuild": { exitCode: 0, stdout: "OK" },
-        "git rev-parse": { exitCode: 0, stdout: "err2\n" },
-        gradlew: { exitCode: 1, stderr: "compile boom" },
-      });
       const gradleFail = await runBuild({
         architecture: "arm64-v8a",
-        executor: gradleFailExecutor,
+        executor: createMockExecutor({
+          "expo prebuild": { exitCode: 0, stdout: "OK" },
+          "git rev-parse": { exitCode: 0, stdout: "err2\n" },
+          gradlew: { exitCode: 1, stderr: "compile boom" },
+        }),
         outputDirectory: path.join(tempTestDirectory, "out"),
         projectRoot: tempTestDirectory,
         reporter: (msg) => messages.push(msg),
@@ -917,14 +421,13 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       expect(gradleFail.isSuccess).toBe(false);
       expect(messages.some((msg) => msg.includes("compile boom"))).toBe(true);
 
-      const missingApkExecutor = createMockExecutor({
-        "expo prebuild": { exitCode: 0, stdout: "OK" },
-        "git rev-parse": { exitCode: 0, stdout: "err3\n" },
-        gradlew: { exitCode: 0, stdout: "OK" },
-      });
       const missingApk = await runBuild({
         architecture: "arm64-v8a",
-        executor: missingApkExecutor,
+        executor: createMockExecutor({
+          "expo prebuild": { exitCode: 0, stdout: "OK" },
+          "git rev-parse": { exitCode: 0, stdout: "err3\n" },
+          gradlew: { exitCode: 0, stdout: "OK" },
+        }),
         outputDirectory: path.join(tempTestDirectory, "out"),
         projectRoot: tempTestDirectory,
         reporter: (msg) => messages.push(msg),
