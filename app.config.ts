@@ -85,6 +85,48 @@ const getAppIconsData = (
   };
 };
 
+export const DEFAULT_ANDROID_BUILD_ARCHS = [
+  "arm64-v8a",
+  "armeabi-v7a",
+  "x86_64",
+] as const;
+
+const ALLOWED_ANDROID_BUILD_ARCHS = new Set<string>([
+  "arm64-v8a",
+  "armeabi-v7a",
+  "x86_64",
+  "x86",
+]);
+
+/**
+ * Resolves Android ABIs for `reactNativeArchitectures` from `EXPO_ANDROID_BUILD_ARCHS`.
+ *
+ * Excludes obsolete 32-bit `x86` by default to match ADR-0015 and cut C++ compile time.
+ * Local builds can set `EXPO_ANDROID_BUILD_ARCHS=arm64-v8a` for single-ABI compilation.
+ *
+ * @param rawArchs - Comma-separated ABI list. Defaults to `process.env.EXPO_ANDROID_BUILD_ARCHS`.
+ * @returns Validated, deduplicated ABI list.
+ */
+export const resolveAndroidBuildArchs = (
+  rawArchs: string | undefined = process.env.EXPO_ANDROID_BUILD_ARCHS
+): string[] => {
+  if (!rawArchs?.trim()) {
+    return [...DEFAULT_ANDROID_BUILD_ARCHS];
+  }
+
+  const uniqueArchs = new Set<string>();
+  for (const entry of rawArchs.split(",")) {
+    const trimmed = entry.trim();
+    if (ALLOWED_ANDROID_BUILD_ARCHS.has(trimmed)) {
+      uniqueArchs.add(trimmed);
+    }
+  }
+
+  return uniqueArchs.size > 0
+    ? [...uniqueArchs]
+    : [...DEFAULT_ANDROID_BUILD_ARCHS];
+};
+
 const appIconsData = getAppIconsData(Env.EXPO_PUBLIC_APP_ENV);
 
 const appConfig = ({ config }: ConfigContext): ExpoConfig => ({
@@ -139,6 +181,7 @@ const appConfig = ({ config }: ConfigContext): ExpoConfig => ({
       "expo-build-properties",
       {
         android: {
+          buildArchs: resolveAndroidBuildArchs(),
           enableBundleCompression: true,
           enableMinifyInReleaseBuilds: true,
           enableShrinkResourcesInReleaseBuilds: true,
@@ -235,6 +278,7 @@ const appConfig = ({ config }: ConfigContext): ExpoConfig => ({
         style: "light",
       },
     ],
+    "./plugins/with-gradle-build-optimizations",
     "./plugins/with-profileable",
     [
       "./plugins/with-abi-splits",
