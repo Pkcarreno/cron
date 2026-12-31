@@ -4,9 +4,15 @@ export interface CommandResult {
   stdout: string;
 }
 
+export interface CommandExecutionOptions {
+  cwd?: string;
+  env?: Partial<NodeJS.ProcessEnv>;
+}
+
 export type CommandExecutor = (
   command: string,
-  args?: string[]
+  args?: string[],
+  options?: CommandExecutionOptions
 ) => Promise<CommandResult>;
 
 export interface FrameTimeMetrics {
@@ -66,12 +72,19 @@ export interface MeasureOptions {
   shouldWarmup?: boolean;
 }
 
+export type BuildEngine = "eas" | "gradle";
+
 export interface BuildOptions {
+  architecture?: string;
   buildType?: "apk" | "bundle";
   customCommit?: string;
+  deviceId?: string;
+  engine?: BuildEngine;
   executor?: CommandExecutor;
+  maxWorkers?: number;
   outputDirectory?: string;
   profile?: "preview" | "development" | "production";
+  projectRoot?: string;
   reporter?: (message: string) => void;
   shouldClean?: boolean;
   sourceArtifactPath?: string;

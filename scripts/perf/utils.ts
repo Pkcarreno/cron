@@ -2,7 +2,11 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import type { CommandExecutor, CommandResult } from "./types";
+import type {
+  CommandExecutionOptions,
+  CommandExecutor,
+  CommandResult,
+} from "./types";
 
 const execFileAsync = promisify(execFile);
 
@@ -15,14 +19,18 @@ const DEFAULT_MAX_BUFFER_BYTES = 10 * 1024 * 1024;
  *
  * @param command - The executable binary name or path.
  * @param args - Array of command-line arguments.
+ * @param options - Optional working directory and environment overrides.
  * @returns Exit code and output streams.
  */
 export const defaultExecutor: CommandExecutor = async (
   command: string,
-  args: string[] = []
+  args: string[] = [],
+  options?: CommandExecutionOptions
 ): Promise<CommandResult> => {
   try {
     const { stderr, stdout } = await execFileAsync(command, args, {
+      cwd: options?.cwd,
+      env: options?.env ? { ...process.env, ...options.env } : process.env,
       maxBuffer: DEFAULT_MAX_BUFFER_BYTES,
     });
     return {
