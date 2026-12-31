@@ -1,95 +1,96 @@
 {
-  "version": 1,
   "skills": {
     "animate-expo": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
+      "computedHash": "3cbc0a9466a1404de98bec73eb6789257556e632f82c58319308a64ff42a5771",
       "skillPath": "skills/animate-expo/SKILL.md",
-      "computedHash": "5de09593d564091f9db60aabede7bed760251e118548272050a247c653c417d2"
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
     },
     "animation-vocabulary": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
+      "computedHash": "1c50a737b755ff021f5216c7b89af3734ba0f9a908d0b540d3e9979f52fef3e2",
       "skillPath": "skills/animation-vocabulary/SKILL.md",
-      "computedHash": "0058036865ecbb864fd0c4132efcc62425355d6e99c7e6ef6a936742d62a5dea"
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
     },
     "apple-design": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
+      "computedHash": "118d450c2d6ca54fee5f56cf8883fa3231bc2d917bb8f5a3f87488162c55fac9",
       "skillPath": "skills/apple-design/SKILL.md",
-      "computedHash": "0190417d092a0df447b000154e39733ea6d97efad6d3bec8a6ce3845aeb88914"
-    },
-    "asd-ste100": {
-      "source": "woosal1337/blog",
-      "sourceType": "github",
-      "skillPath": "videos/ep01-the-cure-for-ai-slop/asd-ste100/SKILL.md",
-      "computedHash": "70d5843811fd4feda32610c18f10a5d5f90ba15cedb4854b21acd61ccfb1fee7"
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
     },
     "emil-design-eng": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
+      "computedHash": "8c563f971b37710a80a95b88d5f2ea6758b3ec4b66ec15f5bb41850830e8f5ed",
       "skillPath": "skills/emil-design-eng/SKILL.md",
-      "computedHash": "51f2537e04d15911b41d78e2de24c36a0e26d41beae15e82a954fe5496a5eda9"
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
     },
     "expo-router": {
-      "source": "expo/skills",
-      "sourceType": "github",
+      "computedHash": "0698ca44c257e40a95802da1caef0467116b739d9dd65f617299ec9dccba165f",
       "skillPath": "plugins/expo/skills/expo-router/SKILL.md",
-      "computedHash": "512978d4ea35857932b79ee9b15a47d7ab78382dc1fcd275601b87e4c80c1e59"
+      "source": "expo/skills",
+      "sourceType": "github"
     },
     "find-animation-opportunities": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
+      "computedHash": "6912a27a684feba9dd220349940d8a44e0d7b720cab71042f268a7ed93bf4bab",
       "skillPath": "skills/find-animation-opportunities/SKILL.md",
-      "computedHash": "465d087c41768e4f14ed640dd049036009f613feb55baaa5831b68b33178f9d2"
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
     },
     "improve-animations": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
+      "computedHash": "59a9e59e5c4dee0ee2adc9f3fe5663f5f22e0f96fdae5f727812f84c0ae89c54",
       "skillPath": "skills/improve-animations/SKILL.md",
-      "computedHash": "524ea241e41d58bbdd8e288700fe24f5725e2a2f3ae7186ad7cebf9055058356"
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
     },
     "jotai": {
-      "source": "jotaijs/jotai-skills",
-      "sourceType": "github",
+      "computedHash": "2563c969e0067720a6b4a40a993f383f4784095f76b2a2aec4667937fee74d61",
       "skillPath": "skills/jotai/SKILL.md",
-      "computedHash": "473e214576772e8f343f0b3d09546b3828604773b89bbd329c7fef3590f1cf52"
+      "source": "jotaijs/jotai-skills",
+      "sourceType": "github"
     },
     "react-native-best-practices": {
-      "source": "software-mansion-labs/skills",
-      "sourceType": "github",
+      "computedHash": "fbe10ab53ec64b9933a34f8fd2b078b44321e5a48f738545a4b49862b062af57",
       "skillPath": "skills/react-native-best-practices/SKILL.md",
-      "computedHash": "0bb7d3af521e5a3f75b54b8768db6bb24861c9062823585c1daa580e471d1a81"
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github"
     },
     "semantic-code-naming": {
-      "source": "pkcarreno/skills",
-      "sourceType": "github",
+      "computedHash": "d9891317502571cadaecf8b7eee3a5bafbe78e632359b3f28c8f14fb8b081068",
       "skillPath": "skills/semantic-code-naming/SKILL.md",
-      "computedHash": "49148b0046b3178ab165658a7c6211e9c97a7bfd41889f1a813add85a0f8e73c"
+      "source": "pkcarreno/skills",
+      "sourceType": "github"
+    },
+    "ste-technical-prose": {
+      "commit": "6a5e3ac11c196cb2b6deb87126324575f7134339",
+      "computedHash": "ec527c403771f627e2fa076acecb659f709b588a36a658e69fa94d63aafe9dbb",
+      "skillPath": "skills/ste-technical-prose/SKILL.md",
+      "source": "Pkcarreno/skills",
+      "sourceType": "github"
     },
     "typescript-advanced-types": {
-      "source": "wshobson/agents",
-      "sourceType": "github",
+      "computedHash": "34c5b3863fde1fc85981ac583ecaf0140471b374d0b7002ac5bc0bea2cf38b24",
       "skillPath": "plugins/javascript-typescript/skills/typescript-advanced-types/SKILL.md",
-      "computedHash": "8cbf2bf600f392d7260e476e3202932a876e2281cda3b15a8b6a5a43f383252d"
+      "source": "wshobson/agents",
+      "sourceType": "github"
     },
     "ultracite": {
-      "source": "haydenbleasel/ultracite",
-      "sourceType": "github",
+      "computedHash": "22b6ef3524335a7ec5ea6bc418c20b4bf8cb779d4d563b3c015002a2cc4cffc6",
       "skillPath": "skills/ultracite/SKILL.md",
-      "computedHash": "786edd8e07ffab37d1d27c68a1a991b0fe4d0ba911fc97d4f93d232115f0485e"
+      "source": "haydenbleasel/ultracite",
+      "sourceType": "github"
     },
     "vercel-composition-patterns": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/composition-patterns/SKILL.md",
-      "computedHash": "f98931159fa9c7fed043bcd18a891a46dcf89ababa38df13a4c5b7b30dc0ce07"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     },
     "vercel-react-native-skills": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/react-native-skills/SKILL.md",
-      "computedHash": "2e9088a7333666d8c2833b8ff58bd51b955501c42b4c7244f72b4cbf22dafcc4"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
