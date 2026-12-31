@@ -127,6 +127,22 @@ export const resolveAndroidBuildArchs = (
     : [...DEFAULT_ANDROID_BUILD_ARCHS];
 };
 
+/**
+ * Resolves whether Gradle ABI splits should also package a universal fat APK.
+ *
+ * Defaults to true for standalone production builds. Matrix CI jobs set
+ * `EXPO_ANDROID_UNIVERSAL_APK=false` so each runner builds only one ABI.
+ *
+ * @param rawValue - Raw environment flag (`"false"` or `"0"` disables universal APK).
+ * @returns True when a universal APK should be generated.
+ */
+export const resolveAndroidUniversalApk = (
+  rawValue: string | undefined = process.env.EXPO_ANDROID_UNIVERSAL_APK
+): boolean => {
+  const normalized = rawValue?.trim().toLowerCase();
+  return normalized !== "false" && normalized !== "0";
+};
+
 const appIconsData = getAppIconsData(Env.EXPO_PUBLIC_APP_ENV);
 
 const appConfig = ({ config }: ConfigContext): ExpoConfig => ({
@@ -283,9 +299,9 @@ const appConfig = ({ config }: ConfigContext): ExpoConfig => ({
     [
       "./plugins/with-abi-splits",
       {
-        architectures: ["arm64-v8a", "armeabi-v7a", "x86_64"],
+        architectures: resolveAndroidBuildArchs(),
         enabled: Env.EXPO_PUBLIC_APP_ENV === "production",
-        universalApk: true,
+        universalApk: resolveAndroidUniversalApk(),
       },
     ],
   ],

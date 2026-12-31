@@ -5,16 +5,20 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  preflight:
+    name: Preflight
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: write
+    timeout-minutes: 5
+    outputs:
+      app_version: ${{ steps.extract_version.outputs.version }}
     steps:
       - name: Check for EXPO_TOKEN
         run: >
@@ -23,6 +27,32 @@ jobs:
             exit 1
           fi
 
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: package.json
+
+      - name: Extract Version from package.json
+        id: extract_version
+        run: echo "version=$(jq -r '.version' package.json)" >> "$GITHUB_OUTPUT"
+
+  build-abi:
+    name: Build APK (${{ matrix.abi }})
+    needs: [preflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        abi:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
+    env:
+      APP_VERSION: ${{ needs.preflight.outputs.app_version }}
+      EXPO_ANDROID_BUILD_ARCHS: ${{ matrix.abi }}
+      EXPO_ANDROID_UNIVERSAL_APK: "false"
+      LEFTHOOK: "0"
+    steps:
       - uses: actions/checkout@v6
 
       - name: Start installing ccache in background
@@ -36,7 +66,6 @@ jobs:
               && sudo apt-get install -y -qq ccache
             echo "$?" > "$RUNNER_TEMP/ccache-apt.status"
           ) > "$RUNNER_TEMP/ccache-apt.log" 2>&1 < /dev/null &
-          echo "CCACHE_APT_PID=$!" >> "$GITHUB_ENV"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -54,13 +83,14 @@ jobs:
         shell: bash
         run: |
           cache_root="$HOME/.cache"
+          abi_ccache="$cache_root/ccache-${{ matrix.abi }}"
           gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$cache_root/ccache" "$gradle_home"
+          mkdir -p "$abi_ccache" "$gradle_home"
           rm -rf "$cache_root/eas-build"
 
           {
-            echo "CCACHE_DIR=$cache_root/ccache"
-            echo "CCACHE_MAXSIZE=4G"
+            echo "CCACHE_DIR=$abi_ccache"
+            echo "CCACHE_MAXSIZE=2G"
             echo "CCACHE_COMPILERCHECK=%compiler% -v"
             echo "EAS_LOCAL_BUILD_WORKINGDIR=$cache_root/eas-build"
             echo "CCACHE_BASEDIR=$cache_root/eas-build"
@@ -82,14 +112,14 @@ jobs:
             echo "has_android_sdk=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Restore Android ccache
+      - name: Restore ABI ccache
         uses: actions/cache@v5
         with:
-          path: ~/.cache/ccache
-          key: ${{ runner.os }}-android-ccache-v1-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-${{ github.sha }}
+          path: ~/.cache/ccache-${{ matrix.abi }}
+          key: ${{ runner.os }}-android-ccache-v2-${{ matrix.abi }}-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-android-ccache-v1-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-
-            ${{ runner.os }}-android-ccache-v1-
+            ${{ runner.os }}-android-ccache-v2-${{ matrix.abi }}-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-
+            ${{ runner.os }}-android-ccache-v2-${{ matrix.abi }}-
 
       - name: Setup Android SDK
         if: steps.build-env.outputs.has_android_sdk != 'true'
@@ -125,15 +155,7 @@ jobs:
           fi
           ccache --zero-stats
 
-      - name: Extract Version from package.json
-        id: extract_version
-        run: |
-          VERSION=$(jq -r '.version' package.json)
-          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
-
-      - name: Build APKs
-        env:
-          LEFTHOOK: "0"
+      - name: Build ${{ matrix.abi }} APK
         run: eas build --platform android --profile production-apk --local --non-interactive
 
       - name: Report ccache stats
@@ -142,39 +164,249 @@ jobs:
         run: |
           if command -v ccache >/dev/null 2>&1; then
             {
-              echo "### Android ccache stats"
+              echo "### Android ccache stats (${{ matrix.abi }})"
               echo '```'
               ccache --show-stats
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Prepare Release APKs
+      - name: Prepare ABI APK
+        shell: bash
         run: |
           mkdir -p release-apks
-          tar -zxvf build-*.tar.gz
-          for apk in $(find . -name "*.apk" -not -path "./release-apks/*"); do
-            filename=$(basename "$apk")
-            case "$filename" in
-              *arm64-v8a*)
-                cp "$apk" "release-apks/cron-v${{ env.APP_VERSION }}-arm64-v8a.apk"
-                ;;
-              *armeabi-v7a*)
-                cp "$apk" "release-apks/cron-v${{ env.APP_VERSION }}-armeabi-v7a.apk"
-                ;;
-              *x86_64*)
-                cp "$apk" "release-apks/cron-v${{ env.APP_VERSION }}-x86_64.apk"
-                ;;
-              *universal*)
-                cp "$apk" "release-apks/cron-v${{ env.APP_VERSION }}-universal.apk"
-                ;;
-            esac
+          for archive in build-*.tar.gz; do
+            [ -f "$archive" ] && tar -zxvf "$archive"
           done
-          ls -la release-apks/
-          if [ -z "$(ls -A release-apks/*.apk 2>/dev/null)" ]; then
-            echo "Error: No APKs found in release-apks directory!"
+
+          target="release-apks/cron-v${APP_VERSION}-${{ matrix.abi }}.apk"
+          apk_path=$(find . -name "*${{ matrix.abi }}*.apk" -not -path "./release-apks/*" | head -n 1)
+          if [ -z "$apk_path" ]; then
+            apk_path=$(find . -maxdepth 1 -name "build-*.apk" | head -n 1)
+          fi
+          if [ -z "$apk_path" ]; then
+            echo "::error::No APK produced for ${{ matrix.abi }}"
             exit 1
           fi
+
+          cp "$apk_path" "$target"
+          ls -lh "$target"
+
+      - name: Upload ABI APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.abi }}
+          path: release-apks/*.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  build-universal:
+    name: Build APK (universal)
+    needs: [preflight, build-abi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_VERSION: ${{ needs.preflight.outputs.app_version }}
+      EXPO_ANDROID_BUILD_ARCHS: "arm64-v8a,armeabi-v7a,x86_64"
+      EXPO_ANDROID_UNIVERSAL_APK: "true"
+      LEFTHOOK: "0"
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Start installing ccache in background
+        shell: bash
+        run: |
+          (
+            set +e
+            sudo apt-get update -qq -o Acquire::Languages=none \
+              -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false \
+              -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false \
+              && sudo apt-get install -y -qq ccache
+            echo "$?" > "$RUNNER_TEMP/ccache-apt.status"
+          ) > "$RUNNER_TEMP/ccache-apt.log" 2>&1 < /dev/null &
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Restore arm64-v8a ccache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ccache-arm64-v8a
+          key: ${{ runner.os }}-android-ccache-v2-arm64-v8a-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-android-ccache-v2-arm64-v8a-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-
+            ${{ runner.os }}-android-ccache-v2-arm64-v8a-
+
+      - name: Restore armeabi-v7a ccache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ccache-armeabi-v7a
+          key: ${{ runner.os }}-android-ccache-v2-armeabi-v7a-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-android-ccache-v2-armeabi-v7a-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-
+            ${{ runner.os }}-android-ccache-v2-armeabi-v7a-
+
+      - name: Restore x86_64 ccache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ccache-x86_64
+          key: ${{ runner.os }}-android-ccache-v2-x86_64-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-android-ccache-v2-x86_64-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-
+            ${{ runner.os }}-android-ccache-v2-x86_64-
+
+      - name: Merge per-ABI ccaches and configure Gradle JVM
+        id: build-env
+        shell: bash
+        run: |
+          cache_root="$HOME/.cache"
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$cache_root/ccache" "$gradle_home"
+          rm -rf "$cache_root/eas-build"
+
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            src="$cache_root/ccache-$abi"
+            if [ -d "$src" ]; then
+              cp -rn "$src/." "$cache_root/ccache/" || true
+              rm -rf "$src"
+            fi
+          done
+
+          {
+            echo "CCACHE_DIR=$cache_root/ccache"
+            echo "CCACHE_MAXSIZE=5G"
+            echo "CCACHE_COMPILERCHECK=%compiler% -v"
+            echo "EAS_LOCAL_BUILD_WORKINGDIR=$cache_root/eas-build"
+            echo "CCACHE_BASEDIR=$cache_root/eas-build"
+            echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          } >> "$GITHUB_ENV"
+
+          cat > "$gradle_home/gradle.properties" <<'EOF'
+          org.gradle.caching=true
+          org.gradle.parallel=true
+          org.gradle.daemon=false
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g
+          EOF
+
+          sdk_dir="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ -d "$sdk_dir/cmdline-tools" ]; then
+            echo "has_android_sdk=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_android_sdk=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Android SDK
+        if: steps.build-env.outputs.has_android_sdk != 'true'
+        uses: android-actions/setup-android@v4
+
+      - uses: ./.github/actions/setup-node-pnpm-install
+
+      - name: Setup Expo and EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          eas-cache: true
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+
+      - name: Setup EAS local builds and finalize ccache
+        shell: bash
+        run: |
+          npm install -g eas-cli-local-build-plugin
+          deadline=$((SECONDS + 180))
+          while [ ! -f "$RUNNER_TEMP/ccache-apt.status" ]; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::Timed out waiting for ccache installation."
+              cat "$RUNNER_TEMP/ccache-apt.log" || true
+              exit 1
+            fi
+            sleep 1
+          done
+          apt_status=$(cat "$RUNNER_TEMP/ccache-apt.status")
+          if [ "$apt_status" -ne 0 ]; then
+            cat "$RUNNER_TEMP/ccache-apt.log"
+            exit "$apt_status"
+          fi
+          ccache --zero-stats
+
+      - name: Build universal APK
+        run: eas build --platform android --profile production-apk --local --non-interactive
+
+      - name: Report ccache stats
+        if: always()
+        shell: bash
+        run: |
+          if command -v ccache >/dev/null 2>&1; then
+            {
+              echo "### Android ccache stats (universal)"
+              echo '```'
+              ccache --show-stats
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Prepare universal APK
+        shell: bash
+        run: |
+          mkdir -p release-apks
+          for archive in build-*.tar.gz; do
+            [ -f "$archive" ] && tar -zxvf "$archive"
+          done
+
+          target="release-apks/cron-v${APP_VERSION}-universal.apk"
+          apk_path=$(find . -name "*universal*.apk" -not -path "./release-apks/*" | head -n 1)
+          if [ -z "$apk_path" ]; then
+            echo "::error::No universal APK produced!"
+            exit 1
+          fi
+
+          cp "$apk_path" "$target"
+          ls -lh "$target"
+
+      - name: Upload universal APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-universal
+          path: release-apks/*.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Create GitHub Release
+    needs: [preflight, build-abi, build-universal]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download release APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          path: release-apks
+          merge-multiple: true
+
+      - name: Verify release APKs
+        env:
+          APP_VERSION: ${{ needs.preflight.outputs.app_version }}
+        shell: bash
+        run: |
+          ls -lh release-apks/
+          for variant in arm64-v8a armeabi-v7a x86_64 universal; do
+            if [ ! -f "release-apks/cron-v${APP_VERSION}-${variant}.apk" ]; then
+              echo "::error::Missing expected release APK: cron-v${APP_VERSION}-${variant}.apk"
+              exit 1
+            fi
+          done
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
