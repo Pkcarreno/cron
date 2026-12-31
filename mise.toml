@@ -9,3 +9,7 @@ maestro = "latest"
 [tasks.flashlight-setup]
 description = "Install Flashlight performance profiling CLI"
 run = "curl https://get.flashlight.dev | bash"
+
+[tasks.android-stop]
+description = "Stop idle Gradle daemons to reclaim host RAM"
+run = "if [ -x ./android/gradlew ]; then ./android/gradlew --stop; else echo 'No android/gradlew found; skipping daemon stop.'; fi"
