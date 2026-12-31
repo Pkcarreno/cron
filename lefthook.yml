@@ -1,19 +1,37 @@
 pre-commit:
-  parallel: true
+  piped: true
   jobs:
-    - run: pnpm typecheck
-      glob: "*.{js,jsx,ts,tsx,json,jsonc,css}"
-    - run: pnpm test
-      glob: "*.{js,jsx,ts,tsx,json,jsonc,css}"
-    - run: pnpm lint:fix {staged_files}
+    - name: format-and-lint
+      run: pnpm lint:fix {staged_files}
       stage_fixed: true
+    - name: verify-code
+      group:
+        parallel: true
+        jobs:
+          - name: typecheck
+            run: pnpm typecheck
+            glob: "*.{js,jsx,ts,tsx,json,jsonc,css}"
+          - name: related-tests
+            run: pnpm exec jest --bail --findRelatedTests {staged_files} --passWithNoTests
+            glob: "*.{js,jsx,ts,tsx,json,jsonc}"
+          - name: maestro-flows
+            run: VERIFY_MAESTRO_SYNTAX=1 pnpm exec jest .maestro/perf/flows.test.ts
+            glob: ".maestro/**"
 
 pre-push:
   parallel: true
   jobs:
-    - run: pnpm lint {push_files}
+    - name: lint
+      run: pnpm lint {push_files}
       glob: "*.{js,jsx,ts,tsx,json,jsonc,css}"
-    - run: pnpm test
+    - name: test
+      run: pnpm test --ci
+      glob:
+        - "*.{js,jsx,ts,tsx,json,jsonc}"
+        - "package.json"
+        - "pnpm-lock.yaml"
+        - "jest.setup.ts"
+        - ".maestro/**"
 
 post-merge:
   jobs:
