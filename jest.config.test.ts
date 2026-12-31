@@ -81,8 +81,19 @@ describe("jest.config", () => {
     });
   });
 
-  it("configures jest-expo preset and 768MB idle memory recycling ceiling", () => {
-    expect(config.preset).toBe("jest-expo");
+  it("configures node and react-native projects with 768MB idle memory recycling ceiling", () => {
     expect(config.workerIdleMemoryLimit).toBe("768MB");
+    expect(config.projects).toHaveLength(2);
+
+    const [nodeProject, reactNativeProject] = config.projects as {
+      displayName?: string;
+      preset?: string;
+      testEnvironment?: string;
+    }[];
+
+    expect(nodeProject?.displayName).toBe("node");
+    expect(nodeProject?.testEnvironment).toBe("node");
+    expect(reactNativeProject?.displayName).toBe("react-native");
+    expect(reactNativeProject?.preset).toBe("jest-expo");
   });
 });
