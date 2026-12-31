@@ -37,4 +37,12 @@ jobs:
 
       - uses: ./.github/actions/setup-node-pnpm-install
 
-      - run: pnpm test
+      - name: Restore Jest Cache
+        uses: actions/cache@v5
+        with:
+          path: .jest-cache
+          key: ${{ runner.os }}-jest-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'jest.setup.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-jest-
+
+      - run: pnpm test --ci --cacheDirectory .jest-cache

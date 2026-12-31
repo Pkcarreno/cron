@@ -11,5 +11,7 @@ runs:
         cache: "pnpm"
 
     - name: Install Project Dependencies
+      env:
+        LEFTHOOK: "0"
       run: pnpm install --frozen-lockfile
       shell: bash
