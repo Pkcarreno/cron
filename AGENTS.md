@@ -73,6 +73,7 @@ Operating reference for autonomous AI agents working in `cron`.
 - Stop idle Gradle daemons with `mise run android-stop` after native builds finish to reclaim host RAM.
 - Avoid running concurrent native Android builds or parallel full Jest suites across multiple worktrees on memory-constrained hosts.
 - Keep machine-specific environment overrides (`TMPDIR`, `GRADLE_OPTS`, `CMAKE_BUILD_PARALLEL_LEVEL`) in git-ignored `mise.local.toml`.
+- Consult `docs/local-compute-tuning.md` to configure `~/.gradle/gradle.properties` and `mise.local.toml` on memory-constrained hosts.
 
 ---
 
