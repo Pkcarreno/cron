@@ -1,9 +1,31 @@
-name: "Setup  Node + PNPM + Install Dependencies"
-description: "Setup  Node + PNPM + Install Dependencies"
+name: "Setup Node + PNPM + Install Dependencies"
+description: "Setup Node + PNPM + Install Dependencies"
 runs:
   using: "composite"
   steps:
+    - name: Read packageManager version
+      id: pm
+      shell: bash
+      run: |
+        echo "value=$(node -p "require('./package.json').packageManager || 'pnpm'")" >> "$GITHUB_OUTPUT"
+        echo "pnpm_config_store_dir=$HOME/.pnpm-store" >> "$GITHUB_ENV"
+
+    - name: Restore pnpm binary cache
+      id: pnpm-bin-cache
+      uses: actions/cache@v5
+      with:
+        path: ~/setup-pnpm
+        key: ${{ runner.os }}-pnpm-bin-v2-${{ steps.pm.outputs.value }}
+
     - uses: pnpm/action-setup@v4
+      if: steps.pnpm-bin-cache.outputs.cache-hit != 'true'
+
+    - name: Configure cached pnpm path
+      if: steps.pnpm-bin-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        echo "PNPM_HOME=$HOME/setup-pnpm/node_modules/.bin" >> "$GITHUB_ENV"
+        echo "$HOME/setup-pnpm/node_modules/.bin" >> "$GITHUB_PATH"
 
     - uses: actions/setup-node@v6
       with:

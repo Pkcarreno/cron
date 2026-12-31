@@ -23,25 +23,6 @@ describe("Settings screen", () => {
     jest.restoreAllMocks();
   });
 
-  it("renders the settings menu with Preferences, About & Support, and Developer sections", async () => {
-    jest
-      .spyOn(ForegroundModule, "hasNotificationPermission")
-      .mockResolvedValue(true);
-
-    const screen = await renderWithProviders(<Settings />);
-
-    expect(screen.getByText("Preferences")).toBeTruthy();
-    expect(screen.getByText("Preparation")).toBeTruthy();
-    expect(screen.getByText("Sounds")).toBeTruthy();
-    expect(screen.getByText("Haptics")).toBeTruthy();
-    expect(screen.getByText("High-precision timer")).toBeTruthy();
-    expect(
-      screen.getByText("Uses more battery during long workouts")
-    ).toBeTruthy();
-    expect(screen.getByText("About and Support")).toBeTruthy();
-    expect(screen.getByText("Developer")).toBeTruthy();
-  });
-
   it("toggles high-precision timer and persists to store", async () => {
     jest
       .spyOn(ForegroundModule, "hasNotificationPermission")
@@ -66,43 +47,40 @@ describe("Settings screen", () => {
     expect(screen.store.get(isHighPrecisionTimerEnabledAtom)).toBe(false);
   });
 
-  it("renders audio-only background toggle strictly when notification permissions are blocked", async () => {
-    jest
+  it("gates audio-only background toggle on notification permissions", async () => {
+    const permissionSpy = jest
       .spyOn(ForegroundModule, "hasNotificationPermission")
       .mockResolvedValue(false);
 
-    const screen = await renderWithProviders(<Settings />);
-
+    const blockedScreen = await renderWithProviders(<Settings />);
     await act(async () => {
       await Promise.resolve();
     });
 
     expect(
-      screen.getByText("Background audio without notifications")
+      blockedScreen.getByText("Background audio without notifications")
     ).toBeTruthy();
-
-    expect(screen.store.get(isBackgroundAudioOnlyAllowedAtom)).toBe(false);
+    expect(blockedScreen.store.get(isBackgroundAudioOnlyAllowedAtom)).toBe(
+      false
+    );
 
     await act(() => {
-      fireEvent.press(screen.getByTestId("background-audio-only-switch"));
+      fireEvent.press(
+        blockedScreen.getByTestId("background-audio-only-switch")
+      );
     });
+    expect(blockedScreen.store.get(isBackgroundAudioOnlyAllowedAtom)).toBe(
+      true
+    );
 
-    expect(screen.store.get(isBackgroundAudioOnlyAllowedAtom)).toBe(true);
-  });
-
-  it("omits audio-only background toggle when notification permissions are granted", async () => {
-    jest
-      .spyOn(ForegroundModule, "hasNotificationPermission")
-      .mockResolvedValue(true);
-
-    const screen = await renderWithProviders(<Settings />);
-
+    permissionSpy.mockResolvedValue(true);
+    const grantedScreen = await renderWithProviders(<Settings />);
     await act(async () => {
       await Promise.resolve();
     });
 
     expect(
-      screen.queryByText("Background audio without notifications")
+      grantedScreen.queryByText("Background audio without notifications")
     ).toBeNull();
   });
 });

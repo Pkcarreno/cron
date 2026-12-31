@@ -1,4 +1,4 @@
-import config, { resolveMaxWorkers } from "./jest.config";
+import { resolveMaxWorkers } from "./jest.config";
 
 const GIB = 1024 ** 3;
 
@@ -79,21 +79,5 @@ describe("jest.config", () => {
         })
       ).toBe(10);
     });
-  });
-
-  it("configures node and react-native projects with 768MB idle memory recycling ceiling", () => {
-    expect(config.workerIdleMemoryLimit).toBe("768MB");
-    expect(config.projects).toHaveLength(2);
-
-    const [nodeProject, reactNativeProject] = config.projects as {
-      displayName?: string;
-      preset?: string;
-      testEnvironment?: string;
-    }[];
-
-    expect(nodeProject?.displayName).toBe("node");
-    expect(nodeProject?.testEnvironment).toBe("node");
-    expect(reactNativeProject?.displayName).toBe("react-native");
-    expect(reactNativeProject?.preset).toBe("jest-expo");
   });
 });

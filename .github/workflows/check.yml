@@ -1,36 +1,21 @@
 name: Checks
 
 on:
+  push:
+    branches: [master]
   pull_request:
     branches: [master]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  lint:
-    name: Lint Check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: ./.github/actions/setup-node-pnpm-install
-
-      - run: pnpm lint
-
-  typecheck:
-    name: Typecheck
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: ./.github/actions/setup-node-pnpm-install
-
-      - run: pnpm typecheck
-
-  test:
-    name: Test
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -41,8 +26,61 @@ jobs:
         uses: actions/cache@v5
         with:
           path: .jest-cache
-          key: ${{ runner.os }}-jest-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'jest.setup.ts') }}
+          key: ${{ runner.os }}-jest-${{ hashFiles('pnpm-lock.yaml', 'jest.config.ts', 'jest.setup.ts', 'scripts/jest-esbuild-transformer.cjs') }}
           restore-keys: |
             ${{ runner.os }}-jest-
 
-      - run: pnpm test --ci --cacheDirectory .jest-cache
+      - name: Restore TypeScript Build Info
+        uses: actions/cache@v5
+        with:
+          path: tsconfig.tsbuildinfo
+          key: ${{ runner.os }}-tsc-${{ hashFiles('pnpm-lock.yaml', 'tsconfig.json') }}
+          restore-keys: |
+            ${{ runner.os }}-tsc-
+
+      - name: Run Lint, Typecheck, and Tests in Parallel
+        shell: bash
+        run: |
+          set +e
+          log_dir=$(mktemp -d)
+          trap 'rm -rf "$log_dir"' EXIT
+
+          run_check() {
+            local name="$1"
+            shift
+            local start
+            start=$(date +%s)
+            "$@" > "$log_dir/$name.log" 2>&1
+            local status=$?
+            echo "$status" > "$log_dir/$name.status"
+            echo "$(( $(date +%s) - start ))" > "$log_dir/$name.time"
+          }
+
+          run_check lint pnpm lint &
+          run_check typecheck pnpm typecheck &
+          run_check test env JEST_MAX_WORKERS=3 pnpm test --ci --cacheDirectory .jest-cache &
+
+          wait
+
+          lint_status=$(cat "$log_dir/lint.status")
+          lint_sec=$(cat "$log_dir/lint.time")
+          tsc_status=$(cat "$log_dir/typecheck.status")
+          tsc_sec=$(cat "$log_dir/typecheck.time")
+          test_status=$(cat "$log_dir/test.status")
+          test_sec=$(cat "$log_dir/test.time")
+
+          echo "::group::Lint (exit $lint_status, ${lint_sec}s)"
+          cat "$log_dir/lint.log"
+          echo "::endgroup::"
+
+          echo "::group::Typecheck (exit $tsc_status, ${tsc_sec}s)"
+          cat "$log_dir/typecheck.log"
+          echo "::endgroup::"
+
+          echo "::group::Test (exit $test_status, ${test_sec}s)"
+          cat "$log_dir/test.log"
+          echo "::endgroup::"
+
+          if [ "$lint_status" -ne 0 ] || [ "$tsc_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
+            exit 1
+          fi

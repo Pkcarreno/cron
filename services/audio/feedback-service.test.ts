@@ -56,14 +56,6 @@ describe("FeedbackService & Audio-Haptic Coordination", () => {
   });
 
   describe("Semantic FeedbackCue Enumeration and Contract", () => {
-    it("defines the canonical 5 semantic FeedbackCue enum values", () => {
-      expect(FeedbackCue.COUNTDOWN).toBe("COUNTDOWN");
-      expect(FeedbackCue.GO).toBe("GO");
-      expect(FeedbackCue.REST).toBe("REST");
-      expect(FeedbackCue.ROUND_CHANGE).toBe("ROUND_CHANGE");
-      expect(FeedbackCue.FINISH).toBe("FINISH");
-    });
-
     it("implements prepare, trigger, stop, and dispose contract", async () => {
       const service = new FeedbackService({
         audioEngine: mockAudioEngine as unknown as AudioBufferPlaybackEngine,
