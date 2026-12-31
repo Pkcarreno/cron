@@ -413,24 +413,27 @@ export const checkDisplayRefreshRate = async (
 
   const deviceArg = ["-s", deviceId];
 
-  const [minResult, peakResult, dumpsysResult] = await Promise.all([
-    executor("adb", [
-      ...deviceArg,
-      "shell",
-      "settings",
-      "get",
-      "system",
-      "min_refresh_rate",
-    ]),
-    executor("adb", [
-      ...deviceArg,
-      "shell",
-      "settings",
-      "get",
-      "system",
-      "peak_refresh_rate",
-    ]),
-    executor("adb", [...deviceArg, "shell", "dumpsys", "display"]),
+  const minResult = await executor("adb", [
+    ...deviceArg,
+    "shell",
+    "settings",
+    "get",
+    "system",
+    "min_refresh_rate",
+  ]);
+  const peakResult = await executor("adb", [
+    ...deviceArg,
+    "shell",
+    "settings",
+    "get",
+    "system",
+    "peak_refresh_rate",
+  ]);
+  const dumpsysResult = await executor("adb", [
+    ...deviceArg,
+    "shell",
+    "dumpsys",
+    "display",
   ]);
 
   const parsed = parseRefreshRate(dumpsysResult.stdout, {
@@ -575,24 +578,14 @@ export const runDoctor = async (
   const executor = options.executor ?? defaultExecutor;
   const reporter = options.reporter ?? console.log;
 
-  const checkDeviceAndDisplay = async (): Promise<
-    [DeviceCheckResult, CheckResult]
-  > => {
-    const deviceResult = await checkConnectedDevice(executor);
-    const displayResult = await checkDisplayRefreshRate(
-      executor,
-      deviceResult.deviceId
-    );
-    return [deviceResult, displayResult];
-  };
-
-  const [adbCheck, [deviceCheck, displayCheck], maestroCheck, flashlightCheck] =
-    await Promise.all([
-      checkAdbInstalled(executor),
-      checkDeviceAndDisplay(),
-      checkMaestroInstalled(executor),
-      checkFlashlightInstalled(executor),
-    ]);
+  const adbCheck = await checkAdbInstalled(executor);
+  const deviceCheck = await checkConnectedDevice(executor);
+  const displayCheck = await checkDisplayRefreshRate(
+    executor,
+    deviceCheck.deviceId
+  );
+  const maestroCheck = await checkMaestroInstalled(executor);
+  const flashlightCheck = await checkFlashlightInstalled(executor);
 
   const results: CheckResult[] = [
     adbCheck,

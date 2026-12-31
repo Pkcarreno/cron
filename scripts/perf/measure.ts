@@ -83,25 +83,24 @@ export const lockDisplayRefreshRate = async (
   const deviceArgs = deviceId ? ["-s", deviceId] : [];
   const rateValue = `${refreshRateHz}.0`;
 
-  await Promise.all([
-    executor("adb", [
-      ...deviceArgs,
-      "shell",
-      "settings",
-      "put",
-      "system",
-      "min_refresh_rate",
-      rateValue,
-    ]),
-    executor("adb", [
-      ...deviceArgs,
-      "shell",
-      "settings",
-      "put",
-      "system",
-      "peak_refresh_rate",
-      rateValue,
-    ]),
+  await executor("adb", [
+    ...deviceArgs,
+    "shell",
+    "settings",
+    "put",
+    "system",
+    "min_refresh_rate",
+    rateValue,
+  ]);
+
+  await executor("adb", [
+    ...deviceArgs,
+    "shell",
+    "settings",
+    "put",
+    "system",
+    "peak_refresh_rate",
+    rateValue,
   ]);
 };
 
@@ -733,10 +732,8 @@ export const runMeasure = async (
   const reporter = options.reporter ?? console.log;
 
   const scenarioName = resolveScenarioName(options.scenarioPath);
-  const [commit, deviceModel] = await Promise.all([
-    resolveGitCommitSha(executor, options.customCommit),
-    resolveDeviceModel(executor, options.deviceId),
-  ]);
+  const commit = await resolveGitCommitSha(executor, options.customCommit);
+  const deviceModel = await resolveDeviceModel(executor, options.deviceId);
 
   let isAirplaneModeEnabled = false;
 
