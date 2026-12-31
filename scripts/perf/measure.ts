@@ -34,6 +34,7 @@ export interface StabilizationExecutionOptions {
   refreshRateHz?: 60 | 120;
   reporter?: (output: string) => void;
   scenarioPath: string;
+  shouldCompileArt?: boolean;
   shouldWarmup?: boolean;
   sleepFn?: SleepFunction;
 }
@@ -381,6 +382,7 @@ export const runHardwareStabilization = async (
   const maestroBin = options.maestroBin ?? "maestro";
   const cooldownSleepMs = options.cooldownSleepMs ?? 5000;
   const sleepFn = options.sleepFn ?? defaultSleep;
+  const shouldCompileArt = options.shouldCompileArt ?? true;
   const shouldWarmup = options.shouldWarmup ?? true;
 
   options.reporter?.(
@@ -388,10 +390,16 @@ export const runHardwareStabilization = async (
   );
   await lockDisplayRefreshRate(executor, refreshRateHz, options.deviceId);
 
-  options.reporter?.(
-    `[STABILIZE] Compiling package ${packageId} with ART speed filter...`
-  );
-  await runArtCompilation(executor, packageId, options.deviceId);
+  if (shouldCompileArt) {
+    options.reporter?.(
+      `[STABILIZE] Compiling package ${packageId} with ART speed filter...`
+    );
+    await runArtCompilation(executor, packageId, options.deviceId);
+  } else {
+    options.reporter?.(
+      "[STABILIZE] Skipping ART speed compilation (--skip-art-compile)."
+    );
+  }
 
   options.reporter?.("[STABILIZE] Enabling airplane mode...");
   await setAirplaneMode(executor, true, options.deviceId);
@@ -587,6 +595,34 @@ const runSequentialIterations = async (
   }
 };
 
+const runNativeTelemetryIterations = async (
+  options: ExtendedMeasureOptions,
+  executor: CommandExecutor,
+  packageId: string,
+  maestroBin: string,
+  iterationCount: number,
+  reporter: (message: string) => void
+): Promise<CpuMetrics> => {
+  const sampleCpuDuringIterations = async (): Promise<CpuMetrics> => {
+    const sleepFn = options.sleepFn ?? defaultSleep;
+    await sleepFn(2000);
+    return sampleProcessCpu(executor, packageId, options.deviceId);
+  };
+
+  const [, sampledCpu] = await Promise.all([
+    runSequentialIterations(
+      executor,
+      options.scenarioPath,
+      maestroBin,
+      options.deviceId,
+      iterationCount,
+      reporter
+    ),
+    sampleCpuDuringIterations(),
+  ]);
+  return sampledCpu;
+};
+
 const executeFlashlightOrFallback = async (
   options: ExtendedMeasureOptions,
   executor: CommandExecutor,
@@ -598,57 +634,61 @@ const executeFlashlightOrFallback = async (
   const flashlightBin = options.flashlightBin ?? "flashlight";
   const maestroBin = options.maestroBin ?? "maestro";
   const iterationCount = options.iterationCount ?? 10;
-
-  reporter(
-    `[MEASURE] Running Flashlight benchmark (${iterationCount} iterations)...`
-  );
-  const executionResult = await executor(flashlightBin, flashlightArgs);
+  const shouldUseFlashlight = options.shouldUseFlashlight ?? true;
 
   let cpuMetrics: CpuMetrics;
 
-  if (executionResult.exitCode === 0) {
-    const rawResult = loadFlashlightRawResult(
-      tempResultsFilePath,
-      executionResult.stdout
+  if (shouldUseFlashlight) {
+    reporter(
+      `[MEASURE] Running Flashlight benchmark (${iterationCount} iterations)...`
     );
-    cpuMetrics = parseCpuMetrics(rawResult);
-  } else {
-    const isAtraceError =
-      executionResult.stderr.includes("atrace") ||
-      executionResult.stderr.includes("BAMPerfProfiler") ||
-      executionResult.stderr.includes("Did not find trace folder");
+    const executionResult = await executor(flashlightBin, flashlightArgs);
 
-    if (!isAtraceError) {
-      throw new Error(
-        `Flashlight execution failed with exit code ${executionResult.exitCode}: ${executionResult.stderr}`
+    if (executionResult.exitCode === 0) {
+      const rawResult = loadFlashlightRawResult(
+        tempResultsFilePath,
+        executionResult.stdout
       );
-    }
+      cpuMetrics = parseCpuMetrics(rawResult);
+    } else {
+      const isAtraceError =
+        executionResult.stderr.includes("atrace") ||
+        executionResult.stderr.includes("BAMPerfProfiler") ||
+        executionResult.stderr.includes("Did not find trace folder");
 
-    reporter(
-      "[MEASURE] Flashlight atrace profiler is unavailable on this kernel."
-    );
-    reporter(
-      `[MEASURE] Executing ${iterationCount} iterations via Maestro with native telemetry...`
-    );
+      if (!isAtraceError) {
+        throw new Error(
+          `Flashlight execution failed with exit code ${executionResult.exitCode}: ${executionResult.stderr}`
+        );
+      }
 
-    const sampleCpuDuringIterations = async (): Promise<CpuMetrics> => {
-      const sleepFn = options.sleepFn ?? defaultSleep;
-      await sleepFn(2000);
-      return sampleProcessCpu(executor, packageId, options.deviceId);
-    };
-
-    const [, sampledCpu] = await Promise.all([
-      runSequentialIterations(
+      reporter(
+        "[MEASURE] Flashlight atrace profiler is unavailable on this kernel."
+      );
+      reporter(
+        `[MEASURE] Executing ${iterationCount} iterations via Maestro with native telemetry...`
+      );
+      cpuMetrics = await runNativeTelemetryIterations(
+        options,
         executor,
-        options.scenarioPath,
+        packageId,
         maestroBin,
-        options.deviceId,
         iterationCount,
         reporter
-      ),
-      sampleCpuDuringIterations(),
-    ]);
-    cpuMetrics = sampledCpu;
+      );
+    }
+  } else {
+    reporter(
+      `[MEASURE] Skipping Flashlight profiler (--skip-flashlight). Running ${iterationCount} iterations with native telemetry...`
+    );
+    cpuMetrics = await runNativeTelemetryIterations(
+      options,
+      executor,
+      packageId,
+      maestroBin,
+      iterationCount,
+      reporter
+    );
   }
 
   reporter("[MEASURE] Collecting SurfaceFlinger graphics telemetry...");
@@ -711,6 +751,7 @@ export const runMeasure = async (
         refreshRateHz,
         reporter,
         scenarioPath: options.scenarioPath,
+        shouldCompileArt: options.shouldCompileArt,
         shouldWarmup,
         sleepFn: options.sleepFn,
       });
@@ -817,6 +858,14 @@ const CLI_FLAG_HANDLERS: Record<
     }
     return 2;
   },
+  "--no-art-compile": (options) => {
+    options.shouldCompileArt = false;
+    return 1;
+  },
+  "--no-flashlight": (options) => {
+    options.shouldUseFlashlight = false;
+    return 1;
+  },
   "--no-stabilization": (options) => {
     options.shouldStabilize = false;
     return 1;
@@ -849,6 +898,14 @@ const CLI_FLAG_HANDLERS: Record<
       options.scenarioPath = optionValue;
     }
     return 2;
+  },
+  "--skip-art-compile": (options) => {
+    options.shouldCompileArt = false;
+    return 1;
+  },
+  "--skip-flashlight": (options) => {
+    options.shouldUseFlashlight = false;
+    return 1;
   },
   "--skip-stabilization": (options) => {
     options.shouldStabilize = false;
