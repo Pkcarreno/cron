@@ -2,6 +2,7 @@ import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 import react from "ultracite/oxlint/react";
 
+// Keep shared rules and overrides in sync with oxlint.native.config.ts.
 export default defineConfig({
   extends: [core, react],
   ignorePatterns: [".agents/**", "benchmark/**"],
