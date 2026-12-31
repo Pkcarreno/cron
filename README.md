@@ -61,8 +61,6 @@ To launch local development:
 
 **note:** You need to have a [working local dev environment already](https://docs.expo.dev/get-started/set-up-your-environment/)
 
-For hosts with limited RAM or `zram`, see [`docs/local-compute-tuning.md`](docs/local-compute-tuning.md) for optional local Gradle, CMake, and `TMPDIR` settings.
-
 ## faq
 
 ### why "cron"
