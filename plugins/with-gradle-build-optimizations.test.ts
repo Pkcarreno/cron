@@ -5,7 +5,6 @@ import type {
 } from "@expo/config-plugins";
 
 import {
-  DEFAULT_KOTLIN_DAEMON_JVM_ARGS,
   setGradleBuildProperties,
   withGradleBuildOptimizations,
 } from "./with-gradle-build-optimizations";
@@ -31,11 +30,12 @@ const getPropertyValues = (
 
 describe("withGradleBuildOptimizations config plugin", () => {
   describe("setGradleBuildProperties", () => {
-    it("inserts org.gradle.caching and kotlin.daemon.jvmargs when absent", () => {
+    it("inserts org.gradle.caching and preserves unrelated properties and comments", () => {
       const initialProperties: AndroidConfig.Properties.PropertiesItem[] = [
         { type: "comment", value: "# Base config" },
         { type: "empty" },
         { key: "org.gradle.parallel", type: "property", value: "true" },
+        { key: "kotlin.daemon.jvmargs", type: "property", value: "-Xmx4096m" },
       ];
 
       const updated = setGradleBuildProperties(initialProperties);
@@ -43,20 +43,19 @@ describe("withGradleBuildOptimizations config plugin", () => {
       expect(getPropertyValues(updated, "org.gradle.caching")).toEqual([
         "true",
       ]);
-      expect(getPropertyValues(updated, "kotlin.daemon.jvmargs")).toEqual([
-        DEFAULT_KOTLIN_DAEMON_JVM_ARGS,
-      ]);
       expect(updated[0]).toEqual({ type: "comment", value: "# Base config" });
       expect(updated[1]).toEqual({ type: "empty" });
       expect(getPropertyValues(updated, "org.gradle.parallel")).toEqual([
         "true",
       ]);
+      expect(getPropertyValues(updated, "kotlin.daemon.jvmargs")).toEqual([
+        "-Xmx4096m",
+      ]);
     });
 
-    it("updates existing entries idempotently without duplicates", () => {
+    it("updates org.gradle.caching idempotently without duplicates", () => {
       const initialProperties: AndroidConfig.Properties.PropertiesItem[] = [
         { key: "org.gradle.caching", type: "property", value: "false" },
-        { key: "kotlin.daemon.jvmargs", type: "property", value: "-Xmx4096m" },
       ];
 
       const firstPass = setGradleBuildProperties(initialProperties);
@@ -65,40 +64,16 @@ describe("withGradleBuildOptimizations config plugin", () => {
       expect(getPropertyValues(secondPass, "org.gradle.caching")).toEqual([
         "true",
       ]);
-      expect(getPropertyValues(secondPass, "kotlin.daemon.jvmargs")).toEqual([
-        DEFAULT_KOTLIN_DAEMON_JVM_ARGS,
-      ]);
-      expect(secondPass).toHaveLength(2);
+      expect(secondPass).toHaveLength(1);
     });
 
-    it("respects custom cache and Kotlin daemon JVM argument overrides", () => {
+    it("respects isBuildCacheEnabled override", () => {
       const updated = setGradleBuildProperties([], {
         isBuildCacheEnabled: false,
-        kotlinDaemonJvmArgs: "-Xmx2048m",
       });
 
       expect(getPropertyValues(updated, "org.gradle.caching")).toEqual([
         "false",
-      ]);
-      expect(getPropertyValues(updated, "kotlin.daemon.jvmargs")).toEqual([
-        "-Xmx2048m",
-      ]);
-    });
-
-    it("skips setting kotlin.daemon.jvmargs when value is blank", () => {
-      const initialProperties: AndroidConfig.Properties.PropertiesItem[] = [
-        { key: "kotlin.daemon.jvmargs", type: "property", value: "-Xmx1024m" },
-      ];
-
-      const updated = setGradleBuildProperties(initialProperties, {
-        kotlinDaemonJvmArgs: "   ",
-      });
-
-      expect(getPropertyValues(updated, "org.gradle.caching")).toEqual([
-        "true",
-      ]);
-      expect(getPropertyValues(updated, "kotlin.daemon.jvmargs")).toEqual([
-        "-Xmx1024m",
       ]);
     });
   });
@@ -134,11 +109,11 @@ describe("withGradleBuildOptimizations config plugin", () => {
         getPropertyValues(result.modResults, "org.gradle.caching")
       ).toEqual(["true"]);
       expect(
-        getPropertyValues(result.modResults, "kotlin.daemon.jvmargs")
-      ).toEqual([DEFAULT_KOTLIN_DAEMON_JVM_ARGS]);
-      expect(
         getPropertyValues(result.modResults, "reactNativeArchitectures")
       ).toEqual(["arm64-v8a"]);
+      expect(
+        getPropertyValues(result.modResults, "kotlin.daemon.jvmargs")
+      ).toEqual([]);
     });
   });
 });
