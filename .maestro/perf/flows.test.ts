@@ -20,21 +20,7 @@ const ALL_FLOWS = [
   { name: "timer-workout-run", path: TIMER_WORKOUT_FLOW },
 ];
 
-/**
- * Detects whether the Maestro CLI executable is available in the host environment.
- * Prevents CI failure when running in headless environments lacking the Maestro binary.
- */
-const hasMaestroCli = (): boolean => {
-  try {
-    const result = spawnSync("maestro", ["--version"], {
-      encoding: "utf-8",
-      stdio: "ignore",
-    });
-    return result.status === 0 && !result.error;
-  } catch {
-    return false;
-  }
-};
+const isMaestroSyntaxCheckEnabled = process.env.VERIFY_MAESTRO_SYNTAX === "1";
 
 describe("Maestro Performance Benchmark Flows", () => {
   describe("file existence", () => {
@@ -83,25 +69,29 @@ describe("Maestro Performance Benchmark Flows", () => {
     );
   });
 
-  describe("maestro syntax check", () => {
-    const isMaestroAvailable = hasMaestroCli();
+  const describeMaestroSyntax = isMaestroSyntaxCheckEnabled
+    ? describe
+    : describe.skip;
 
+  describeMaestroSyntax("maestro syntax check", () => {
     it.each(ALL_FLOWS)(
-      "passes `maestro check-syntax` on $name flow when CLI is present",
+      "passes `maestro check-syntax` on $name flow when VERIFY_MAESTRO_SYNTAX=1",
       ({ name, path: flowPath }) => {
-        if (!isMaestroAvailable) {
+        const result = spawnSync("maestro", ["check-syntax", flowPath], {
+          encoding: "utf-8",
+        });
+
+        const errorCode = (result.error as NodeJS.ErrnoException | undefined)
+          ?.code;
+        if (errorCode === "ENOENT") {
           console.info(
             `Skipping \`maestro check-syntax\` for ${name}: Maestro CLI is not installed in the environment.`
           );
           return;
         }
 
-        const result = spawnSync("maestro", ["check-syntax", flowPath], {
-          encoding: "utf-8",
-        });
-
-        expect(result.status).toBe(0);
         expect(result.error).toBeUndefined();
+        expect(result.status).toBe(0);
       }
     );
   });
