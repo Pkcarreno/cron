@@ -1,21 +1,53 @@
 name: "Setup Node + PNPM + Install Dependencies"
 description: "Setup Node + PNPM + Install Dependencies"
+inputs:
+  ignore-scripts:
+    description: "Pass --ignore-scripts to pnpm install in CI (defaults to true because only lefthook runs install scripts)"
+    required: false
+    default: "true"
 runs:
   using: "composite"
   steps:
-    - name: Read packageManager version
-      id: pm
+    - name: Resolve Node and pnpm versions
+      id: versions
       shell: bash
       run: |
-        echo "value=$(node -p "require('./package.json').packageManager || 'pnpm'")" >> "$GITHUB_OUTPUT"
+        node_ver=$(tr -d 'v\r\n ' < .nvmrc)
+        echo "node=$node_ver" >> "$GITHUB_OUTPUT"
+        echo "pm=$(node -p "require('./package.json').packageManager || 'pnpm'")" >> "$GITHUB_OUTPUT"
+
         echo "pnpm_config_store_dir=$HOME/.pnpm-store" >> "$GITHUB_ENV"
+        metadata_dir="${RUNNER_TEMP}/pnpm-metadata"
+        echo "pnpm_config_cache_dir=$metadata_dir" >> "$GITHUB_ENV"
+        echo "verified_path=$metadata_dir/lockfile-verified.jsonl" >> "$GITHUB_OUTPUT"
+
+        case "${RUNNER_ARCH,,}" in
+          x64|amd64) tool_arch="x64" ;;
+          arm64|aarch64) tool_arch="arm64" ;;
+          *) tool_arch="${RUNNER_ARCH,,}" ;;
+        esac
+
+        tool_cache="${RUNNER_TOOL_CACHE:-/opt/hostedtoolcache}"
+        cached_node="$tool_cache/node/$node_ver/$tool_arch/bin"
+        if [ -x "$cached_node/node" ]; then
+          echo "$cached_node" >> "$GITHUB_PATH"
+          echo "node_cached=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "node_cached=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Setup Node (fallback when not preinstalled)
+      if: steps.versions.outputs.node_cached != 'true'
+      uses: actions/setup-node@v6
+      with:
+        node-version-file: ".nvmrc"
 
     - name: Restore pnpm binary cache
       id: pnpm-bin-cache
-      uses: actions/cache@v5
+      uses: actions/cache/restore@v5
       with:
         path: ~/setup-pnpm
-        key: ${{ runner.os }}-pnpm-bin-v2-${{ steps.pm.outputs.value }}
+        key: ${{ runner.os }}-pnpm-bin-v2-${{ steps.versions.outputs.pm }}
 
     - uses: pnpm/action-setup@v4
       if: steps.pnpm-bin-cache.outputs.cache-hit != 'true'
@@ -27,13 +59,58 @@ runs:
         echo "PNPM_HOME=$HOME/setup-pnpm/node_modules/.bin" >> "$GITHUB_ENV"
         echo "$HOME/setup-pnpm/node_modules/.bin" >> "$GITHUB_PATH"
 
-    - uses: actions/setup-node@v6
+    - name: Save pnpm binary cache
+      if: github.event_name != 'pull_request' && steps.pnpm-bin-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
       with:
-        node-version-file: ".nvmrc"
-        cache: "pnpm"
+        path: ~/setup-pnpm
+        key: ${{ steps.pnpm-bin-cache.outputs.cache-primary-key }}
+
+    - name: Restore pnpm store
+      id: pnpm-store-cache
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/.pnpm-store
+        key: pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Restore pnpm lockfile verification
+      id: pnpm-verified-cache
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ steps.versions.outputs.verified_path }}
+        key: pnpm-verified-v1-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
 
     - name: Install Project Dependencies
+      id: install
       env:
         LEFTHOOK: "0"
-      run: pnpm install --frozen-lockfile
+        IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
+        VERIFIED_PATH: ${{ steps.versions.outputs.verified_path }}
       shell: bash
+      run: |
+        install_args=(--frozen-lockfile --prefer-offline)
+        if [ "$IGNORE_SCRIPTS" = "true" ]; then
+          install_args+=(--ignore-scripts)
+        fi
+        pnpm install "${install_args[@]}"
+        if [ -f "$VERIFIED_PATH" ]; then
+          echo "has_verified=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "has_verified=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Save pnpm lockfile verification
+      if: steps.pnpm-verified-cache.outputs.cache-hit != 'true' && steps.install.outputs.has_verified == 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ steps.versions.outputs.verified_path }}
+        key: ${{ steps.pnpm-verified-cache.outputs.cache-primary-key }}
+
+    - name: Save pnpm store
+      if: github.event_name != 'pull_request' && steps.pnpm-store-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/.pnpm-store
+        key: ${{ steps.pnpm-store-cache.outputs.cache-primary-key }}
