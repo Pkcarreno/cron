@@ -16,6 +16,7 @@
     "perf:build": "tsx scripts/perf/build.ts",
     "perf:measure": "tsx scripts/perf/measure.ts",
     "perf:compare": "tsx scripts/perf/compare.ts",
+    "perf:validate-flows": "VERIFY_MAESTRO_SYNTAX=1 jest .maestro/perf/flows.test.ts",
     "generate:audio": "tsx scripts/audio/generate-sound-pack.ts",
     "typecheck": "tsc --noEmit",
     "test": "jest",
