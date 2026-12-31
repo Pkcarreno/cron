@@ -3,13 +3,22 @@ import os from "node:os";
 import path from "node:path";
 
 import {
+  DEFAULT_LOCAL_ARCHITECTURE,
+  detectDeviceArchitecture,
   isPathInsideDirectory,
   parseBuildArgs,
   parseBuildCliArgs,
+  resolveGradleArtifactCandidates,
+  resolveGradleTask,
   runBuild,
   sanitizeTmpDir,
+  shouldRunPrebuild,
 } from "./build";
-import type { CommandExecutor, CommandResult } from "./types";
+import type {
+  CommandExecutionOptions,
+  CommandExecutor,
+  CommandResult,
+} from "./types";
 import { isDirectScriptExecution, resolveGitCommitSha } from "./utils";
 
 const resolveCommitSha = resolveGitCommitSha;
@@ -17,6 +26,7 @@ const resolveCommitSha = resolveGitCommitSha;
 interface RecordedCall {
   args: string[];
   command: string;
+  options?: CommandExecutionOptions;
 }
 
 const createMockExecutor =
@@ -24,9 +34,13 @@ const createMockExecutor =
     responses: Record<string, Partial<CommandResult>>,
     recordedCalls?: RecordedCall[]
   ): CommandExecutor =>
-  (command: string, args: string[] = []): Promise<CommandResult> => {
+  (
+    command: string,
+    args: string[] = [],
+    options?: CommandExecutionOptions
+  ): Promise<CommandResult> => {
     if (recordedCalls) {
-      recordedCalls.push({ args, command });
+      recordedCalls.push({ args, command, options });
     }
     const fullCmd = [command, ...args].join(" ");
     for (const [key, val] of Object.entries(responses)) {
@@ -83,6 +97,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       expect(calls[0]).toEqual({
         args: ["rev-parse", "--short", "HEAD"],
         command: "git",
+        options: undefined,
       });
     });
 
@@ -205,6 +220,125 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
         shouldClean: true,
       });
     });
+
+    it("parses engine, architecture, device, and max-workers flags", () => {
+      expect(parseBuildCliArgs(["--eas"])).toEqual({ engine: "eas" });
+      expect(parseBuildCliArgs(["--gradle"])).toEqual({ engine: "gradle" });
+      expect(
+        parseBuildCliArgs([
+          "--engine=eas",
+          "--arch",
+          "x86_64",
+          "--device=emulator-5554",
+          "--max-workers",
+          "3",
+        ])
+      ).toEqual({
+        architecture: "x86_64",
+        deviceId: "emulator-5554",
+        engine: "eas",
+        maxWorkers: 3,
+      });
+      expect(
+        parseBuildCliArgs([
+          "--engine",
+          "gradle",
+          "--arch=arm64-v8a",
+          "--device",
+          "serial-42",
+          "--max-workers=2",
+        ])
+      ).toEqual({
+        architecture: "arm64-v8a",
+        deviceId: "serial-42",
+        engine: "gradle",
+        maxWorkers: 2,
+      });
+      expect(parseBuildCliArgs(["--max-workers=0"])).toEqual({});
+      expect(parseBuildCliArgs(["--engine=invalid"])).toEqual({});
+    });
+  });
+
+  describe("Gradle build helpers", () => {
+    it("detects connected device ABI via ADB and ignores unsupported values", async () => {
+      const calls: RecordedCall[] = [];
+      const executor = createMockExecutor(
+        {
+          "getprop ro.product.cpu.abi": {
+            exitCode: 0,
+            stdout: "x86_64\n",
+          },
+        },
+        calls
+      );
+
+      expect(await detectDeviceArchitecture(executor, "emulator-5554")).toBe(
+        "x86_64"
+      );
+      expect(calls[0]).toEqual({
+        args: ["-s", "emulator-5554", "shell", "getprop", "ro.product.cpu.abi"],
+        command: "adb",
+        options: undefined,
+      });
+
+      const unsupportedExecutor = createMockExecutor({
+        "getprop ro.product.cpu.abi": { exitCode: 0, stdout: "mips\n" },
+      });
+      expect(
+        await detectDeviceArchitecture(unsupportedExecutor)
+      ).toBeUndefined();
+      expect(await detectDeviceArchitecture(throwingExecutor)).toBeUndefined();
+    });
+
+    it("reuses android/ only when gradlew and matching applicationId exist", () => {
+      const androidDir = path.join(tempTestDirectory, "android");
+      expect(
+        shouldRunPrebuild(androidDir, "com.pkcarreno.cron.preview", false)
+      ).toBe(true);
+
+      fs.mkdirSync(path.join(androidDir, "app"), { recursive: true });
+      fs.writeFileSync(path.join(androidDir, "gradlew"), "#!/bin/sh\n");
+      fs.writeFileSync(
+        path.join(androidDir, "app", "build.gradle"),
+        "defaultConfig { applicationId 'com.pkcarreno.cron.preview' }"
+      );
+
+      expect(
+        shouldRunPrebuild(androidDir, "com.pkcarreno.cron.preview", false)
+      ).toBe(false);
+      expect(
+        shouldRunPrebuild(androidDir, "com.pkcarreno.cron.development", false)
+      ).toBe(true);
+      expect(
+        shouldRunPrebuild(androidDir, "com.pkcarreno.cron.preview", true)
+      ).toBe(true);
+    });
+
+    it("resolves Gradle tasks and artifact candidates per profile and build type", () => {
+      expect(resolveGradleTask("development", "apk")).toBe("assembleDebug");
+      expect(resolveGradleTask("development", "bundle")).toBe("bundleDebug");
+      expect(resolveGradleTask("preview", "apk")).toBe("assembleRelease");
+      expect(resolveGradleTask("production", "bundle")).toBe("bundleRelease");
+
+      expect(
+        resolveGradleArtifactCandidates(
+          "/proj/android",
+          "production",
+          "apk",
+          "arm64-v8a"
+        )
+      ).toEqual([
+        "/proj/android/app/build/outputs/apk/release/app-arm64-v8a-release.apk",
+        "/proj/android/app/build/outputs/apk/release/app-release.apk",
+        "/proj/android/app/build/outputs/apk/release/app-universal-release.apk",
+      ]);
+
+      expect(
+        resolveGradleArtifactCandidates("/proj/android", "preview", "bundle")
+      ).toEqual([
+        "/proj/android/app/build/outputs/bundle/release/app-release.aab",
+      ]);
+    });
   });
 
   describe("isPathInsideDirectory", () => {
@@ -316,6 +450,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       );
 
       const result = await runBuild({
+        engine: "eas",
         executor,
         outputDirectory: outputDir,
         reporter: (msg) => messages.push(msg),
@@ -332,6 +467,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       expect(calls[0]).toEqual({
         args: ["rev-parse", "--short", "HEAD"],
         command: "git",
+        options: undefined,
       });
       expect(calls[1].command).toBe("eas");
       expect(calls[1].args).toEqual([
@@ -362,6 +498,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
 
       const result = await runBuild({
         customCommit: "release-v1",
+        engine: "eas",
         executor,
         outputDirectory: outputDir,
         reporter: () => {},
@@ -393,6 +530,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       });
 
       const result = await runBuild({
+        engine: "eas",
         executor,
         outputDirectory: nestedDir,
         reporter: () => {},
@@ -415,6 +553,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       );
 
       const result = await runBuild({
+        engine: "eas",
         executor,
         outputDirectory: outputDir,
         reporter: () => {},
@@ -440,6 +579,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       );
 
       const result = await runBuild({
+        engine: "eas",
         executor,
         outputDirectory: outputDir,
         profile: "production",
@@ -462,6 +602,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       });
 
       const result = await runBuild({
+        engine: "eas",
         executor,
         outputDirectory: tempTestDirectory,
         reporter: (msg) => messages.push(msg),
@@ -488,6 +629,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       });
 
       const result = await runBuild({
+        engine: "eas",
         executor,
         outputDirectory: tempTestDirectory,
         reporter: (msg) => messages.push(msg),
@@ -504,6 +646,7 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       const messages: string[] = [];
 
       const result = await runBuild({
+        engine: "eas",
         executor: throwingExecutor,
         outputDirectory: tempTestDirectory,
         reporter: (msg) => messages.push(msg),
@@ -555,6 +698,235 @@ describe("Performance Build Runner (scripts/perf/build)", () => {
       expect(result.isSuccess).toBe(false);
       expect(
         messages.some((msg) => msg.includes("Source artifact not found"))
+      ).toBe(true);
+    });
+
+    it("runs cached single-ABI Gradle build by default with ADB ABI detection", async () => {
+      const calls: RecordedCall[] = [];
+      const outputDir = path.join(tempTestDirectory, "outputs");
+      const apkDir = path.join(
+        tempTestDirectory,
+        "android",
+        "app",
+        "build",
+        "outputs",
+        "apk",
+        "release"
+      );
+
+      const executor: CommandExecutor = (command, args, options) => {
+        const normalizedArgs = args ?? [];
+        calls.push({ args: normalizedArgs, command, options });
+        const fullCmd = [command, ...normalizedArgs].join(" ");
+        if (fullCmd.includes("git rev-parse")) {
+          return Promise.resolve({
+            exitCode: 0,
+            stderr: "",
+            stdout: "abc1234\n",
+          });
+        }
+        if (fullCmd.includes("ro.product.cpu.abi")) {
+          return Promise.resolve({
+            exitCode: 0,
+            stderr: "",
+            stdout: "x86_64\n",
+          });
+        }
+        if (fullCmd.includes("expo prebuild")) {
+          return Promise.resolve({ exitCode: 0, stderr: "", stdout: "OK" });
+        }
+        if (fullCmd.includes("gradlew")) {
+          fs.mkdirSync(apkDir, { recursive: true });
+          fs.writeFileSync(path.join(apkDir, "app-release.apk"), "GRADLE_APK");
+          return Promise.resolve({ exitCode: 0, stderr: "", stdout: "OK" });
+        }
+        return Promise.resolve({ exitCode: 1, stderr: fullCmd, stdout: "" });
+      };
+
+      const result = await runBuild({
+        executor,
+        maxWorkers: 3,
+        outputDirectory: outputDir,
+        projectRoot: tempTestDirectory,
+        reporter: () => {},
+      });
+
+      expect(result.isSuccess).toBe(true);
+      expect(fs.readFileSync(result.artifactPath, "utf-8")).toBe("GRADLE_APK");
+
+      const prebuildCall = calls.find((call) => call.command === "pnpm");
+      expect(prebuildCall?.args).toEqual([
+        "exec",
+        "expo",
+        "prebuild",
+        "--platform",
+        "android",
+        "--no-install",
+      ]);
+      expect(prebuildCall?.options?.env).toEqual({
+        EXPO_ANDROID_BUILD_ARCHS: "x86_64",
+        EXPO_PUBLIC_APP_ENV: "preview",
+      });
+
+      const gradleCall = calls.find((call) => call.command.endsWith("gradlew"));
+      expect(gradleCall?.args).toEqual([
+        "-p",
+        path.join(tempTestDirectory, "android"),
+        "assembleRelease",
+        "--build-cache",
+        "--max-workers=3",
+        "-PreactNativeArchitectures=x86_64",
+      ]);
+    });
+
+    it("falls back to DEFAULT_LOCAL_ARCHITECTURE when ADB detects no device", async () => {
+      const calls: RecordedCall[] = [];
+      const apkDir = path.join(
+        tempTestDirectory,
+        "android",
+        "app",
+        "build",
+        "outputs",
+        "apk",
+        "release"
+      );
+      fs.mkdirSync(path.join(tempTestDirectory, "android", "app"), {
+        recursive: true,
+      });
+      fs.writeFileSync(
+        path.join(tempTestDirectory, "android", "gradlew"),
+        "#!/bin/sh\n"
+      );
+      fs.writeFileSync(
+        path.join(tempTestDirectory, "android", "app", "build.gradle"),
+        "defaultConfig { applicationId 'com.pkcarreno.cron.preview' }"
+      );
+      fs.mkdirSync(apkDir, { recursive: true });
+      fs.writeFileSync(path.join(apkDir, "app-release.apk"), "REUSED_APK");
+
+      const executor = createMockExecutor(
+        {
+          "git rev-parse": { exitCode: 0, stdout: "def5678\n" },
+          gradlew: { exitCode: 0, stdout: "OK" },
+          "ro.product.cpu.abi": { exitCode: 1, stderr: "no devices" },
+        },
+        calls
+      );
+
+      const result = await runBuild({
+        executor,
+        outputDirectory: path.join(tempTestDirectory, "out"),
+        projectRoot: tempTestDirectory,
+        reporter: () => {},
+      });
+
+      expect(result.isSuccess).toBe(true);
+      expect(calls.some((call) => call.command === "pnpm")).toBe(false);
+      const gradleCall = calls.find((call) => call.command.endsWith("gradlew"));
+      expect(gradleCall?.args).toContain(
+        `-PreactNativeArchitectures=${DEFAULT_LOCAL_ARCHITECTURE}`
+      );
+      expect(
+        gradleCall?.args.some((arg) => arg.startsWith("--max-workers="))
+      ).toBe(false);
+    });
+
+    it("passes --clean on prebuild when shouldClean is true and omits ABI flag for --arch all", async () => {
+      const calls: RecordedCall[] = [];
+      const apkDir = path.join(
+        tempTestDirectory,
+        "android",
+        "app",
+        "build",
+        "outputs",
+        "apk",
+        "release"
+      );
+      fs.mkdirSync(apkDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(apkDir, "app-universal-release.apk"),
+        "UNIVERSAL_APK"
+      );
+
+      const executor = createMockExecutor(
+        {
+          "expo prebuild": { exitCode: 0, stdout: "OK" },
+          "git rev-parse": { exitCode: 0, stdout: "all1234\n" },
+          gradlew: { exitCode: 0, stdout: "OK" },
+        },
+        calls
+      );
+
+      const result = await runBuild({
+        architecture: "all",
+        executor,
+        outputDirectory: path.join(tempTestDirectory, "out"),
+        profile: "production",
+        projectRoot: tempTestDirectory,
+        reporter: () => {},
+        shouldClean: true,
+      });
+
+      expect(result.isSuccess).toBe(true);
+      expect(fs.readFileSync(result.artifactPath, "utf-8")).toBe(
+        "UNIVERSAL_APK"
+      );
+      const prebuildCall = calls.find((call) => call.command === "pnpm");
+      expect(prebuildCall?.args).toContain("--clean");
+      const gradleCall = calls.find((call) => call.command.endsWith("gradlew"));
+      expect(
+        gradleCall?.args.some((arg) =>
+          arg.startsWith("-PreactNativeArchitectures=")
+        )
+      ).toBe(false);
+    });
+
+    it("returns failure on prebuild failure, Gradle failure, or missing APK", async () => {
+      const messages: string[] = [];
+      const prebuildFailExecutor = createMockExecutor({
+        "expo prebuild": { exitCode: 1, stderr: "prebuild boom" },
+        "git rev-parse": { exitCode: 0, stdout: "err1\n" },
+      });
+      const prebuildFail = await runBuild({
+        architecture: "arm64-v8a",
+        executor: prebuildFailExecutor,
+        outputDirectory: path.join(tempTestDirectory, "out"),
+        projectRoot: tempTestDirectory,
+        reporter: (msg) => messages.push(msg),
+      });
+      expect(prebuildFail.isSuccess).toBe(false);
+      expect(messages.some((msg) => msg.includes("prebuild boom"))).toBe(true);
+
+      const gradleFailExecutor = createMockExecutor({
+        "expo prebuild": { exitCode: 0, stdout: "OK" },
+        "git rev-parse": { exitCode: 0, stdout: "err2\n" },
+        gradlew: { exitCode: 1, stderr: "compile boom" },
+      });
+      const gradleFail = await runBuild({
+        architecture: "arm64-v8a",
+        executor: gradleFailExecutor,
+        outputDirectory: path.join(tempTestDirectory, "out"),
+        projectRoot: tempTestDirectory,
+        reporter: (msg) => messages.push(msg),
+      });
+      expect(gradleFail.isSuccess).toBe(false);
+      expect(messages.some((msg) => msg.includes("compile boom"))).toBe(true);
+
+      const missingApkExecutor = createMockExecutor({
+        "expo prebuild": { exitCode: 0, stdout: "OK" },
+        "git rev-parse": { exitCode: 0, stdout: "err3\n" },
+        gradlew: { exitCode: 0, stdout: "OK" },
+      });
+      const missingApk = await runBuild({
+        architecture: "arm64-v8a",
+        executor: missingApkExecutor,
+        outputDirectory: path.join(tempTestDirectory, "out"),
+        projectRoot: tempTestDirectory,
+        reporter: (msg) => messages.push(msg),
+      });
+      expect(missingApk.isSuccess).toBe(false);
+      expect(
+        messages.some((msg) => msg.includes("no artifact was found"))
       ).toBe(true);
     });
   });

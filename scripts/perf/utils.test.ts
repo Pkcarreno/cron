@@ -65,6 +65,28 @@ describe("Performance Shared Utilities (scripts/perf/utils)", () => {
         "literal with spaces & semicolon; echo injected"
       );
     });
+
+    it("forwards options.cwd and merged options.env to the child process", async () => {
+      const result = await defaultExecutor(
+        "node",
+        [
+          "-e",
+          "console.log(JSON.stringify({ cwd: process.cwd(), marker: process.env.CRON_TEST_ENV_MARKER }));",
+        ],
+        {
+          cwd: "/tmp",
+          env: { CRON_TEST_ENV_MARKER: "forwarded-value" },
+        }
+      );
+
+      expect(result.exitCode).toBe(0);
+      const parsed = JSON.parse(result.stdout.trim()) as {
+        cwd: string;
+        marker: string;
+      };
+      expect(parsed.cwd).toBe("/tmp");
+      expect(parsed.marker).toBe("forwarded-value");
+    });
   });
 
   describe("isDirectScriptExecution", () => {
