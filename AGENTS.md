@@ -32,7 +32,7 @@ Operating reference for autonomous AI agents working in `cron`.
 
 - Write all code, identifiers, comments, documentation, and git commits in English.
 - Apply the `semantic-code-naming` skill for identifier naming and grammar (A/HC/LC, positive boolean prefixes).
-- Apply the `asd-ste100` skill for technical prose (TSDoc, error messages, documentation).
+- Apply the `ste-technical-prose` skill for technical prose (TSDoc, error messages, documentation).
 - Document architectural rationale and invariants (_why_); omit mechanics obvious from the code (_what_).
 - Provide TSDoc only for exported APIs, module contracts, and complex logic; omit for self-evident code.
 
