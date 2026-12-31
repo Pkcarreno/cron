@@ -1,35 +1,44 @@
 pre-commit:
   piped: true
   jobs:
-    - name: format-and-lint
-      run: pnpm lint:fix {staged_files}
+    - name: format
+      run: ./node_modules/.bin/oxfmt --write --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: lint-fix
+      run: ./node_modules/.bin/oxlint --fix {staged_files}
+      glob: "*.{js,jsx,cjs,mjs,ts,tsx}"
       stage_fixed: true
     - name: verify-code
       group:
         parallel: true
         jobs:
           - name: typecheck
-            run: pnpm typecheck
+            run: ./node_modules/.bin/tsc --noEmit
             glob: "*.{js,jsx,ts,tsx,json,jsonc,css}"
           - name: related-tests
-            run: pnpm exec jest --bail --findRelatedTests {staged_files} --passWithNoTests
-            glob: "*.{js,jsx,ts,tsx,json,jsonc}"
+            run: ./node_modules/.bin/jest --bail --findRelatedTests {staged_files} --passWithNoTests
+            glob: "*.{js,jsx,cjs,mjs,ts,tsx,json,jsonc,css}"
           - name: maestro-flows
-            run: VERIFY_MAESTRO_SYNTAX=1 pnpm exec jest .maestro/perf/flows.test.ts
+            run: VERIFY_MAESTRO_SYNTAX=1 ./node_modules/.bin/jest .maestro/perf/flows.test.ts
             glob: ".maestro/**"
 
 pre-push:
   parallel: true
   jobs:
+    - name: format-check
+      run: ./node_modules/.bin/oxfmt --check --no-error-on-unmatched-pattern {push_files}
     - name: lint
-      run: pnpm lint {push_files}
-      glob: "*.{js,jsx,ts,tsx,json,jsonc,css}"
-    - name: test
-      run: pnpm test --ci
+      run: ./node_modules/.bin/oxlint {push_files}
+      glob: "*.{js,jsx,cjs,mjs,ts,tsx}"
+    - name: related-tests
+      run: ./node_modules/.bin/jest --ci --bail --findRelatedTests {push_files} --passWithNoTests
+      glob: "*.{js,jsx,cjs,mjs,ts,tsx,json,jsonc}"
+    - name: config-full-tests
+      run: ./node_modules/.bin/jest --ci
       glob:
-        - "*.{js,jsx,ts,tsx,json,jsonc}"
         - "package.json"
         - "pnpm-lock.yaml"
+        - "jest.config.ts"
         - "jest.setup.ts"
         - ".maestro/**"
 
@@ -41,4 +50,4 @@ post-merge:
 
 commit-msg:
   jobs:
-    - run: pnpm commitlint --edit {1}
+    - run: node scripts/check-commit-msg.mjs {1}
