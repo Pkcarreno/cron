@@ -1,12 +1,17 @@
 name: Checks
 
 on:
+  push:
+    branches: [master]
   pull_request:
     branches: [master]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -40,33 +45,39 @@ jobs:
           log_dir=$(mktemp -d)
           trap 'rm -rf "$log_dir"' EXIT
 
-          pnpm lint > "$log_dir/lint.log" 2>&1 &
-          lint_pid=$!
+          run_check() {
+            local name="$1"
+            shift
+            local start
+            start=$(date +%s)
+            "$@" > "$log_dir/$name.log" 2>&1
+            local status=$?
+            echo "$status" > "$log_dir/$name.status"
+            echo "$(( $(date +%s) - start ))" > "$log_dir/$name.time"
+          }
 
-          pnpm typecheck > "$log_dir/typecheck.log" 2>&1 &
-          tsc_pid=$!
+          run_check lint pnpm lint &
+          run_check typecheck pnpm typecheck &
+          run_check test env JEST_MAX_WORKERS=3 pnpm test --ci --cacheDirectory .jest-cache &
 
-          JEST_MAX_WORKERS=3 pnpm test --ci --cacheDirectory .jest-cache > "$log_dir/test.log" 2>&1 &
-          test_pid=$!
+          wait
 
-          wait "$lint_pid"
-          lint_status=$?
+          lint_status=$(cat "$log_dir/lint.status")
+          lint_sec=$(cat "$log_dir/lint.time")
+          tsc_status=$(cat "$log_dir/typecheck.status")
+          tsc_sec=$(cat "$log_dir/typecheck.time")
+          test_status=$(cat "$log_dir/test.status")
+          test_sec=$(cat "$log_dir/test.time")
 
-          wait "$tsc_pid"
-          tsc_status=$?
-
-          wait "$test_pid"
-          test_status=$?
-
-          echo "::group::Lint (exit $lint_status)"
+          echo "::group::Lint (exit $lint_status, ${lint_sec}s)"
           cat "$log_dir/lint.log"
           echo "::endgroup::"
 
-          echo "::group::Typecheck (exit $tsc_status)"
+          echo "::group::Typecheck (exit $tsc_status, ${tsc_sec}s)"
           cat "$log_dir/typecheck.log"
           echo "::endgroup::"
 
-          echo "::group::Test (exit $test_status)"
+          echo "::group::Test (exit $test_status, ${test_sec}s)"
           cat "$log_dir/test.log"
           echo "::endgroup::"
 

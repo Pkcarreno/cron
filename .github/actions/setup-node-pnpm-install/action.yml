@@ -6,14 +6,16 @@ runs:
     - name: Read packageManager version
       id: pm
       shell: bash
-      run: echo "value=$(node -p "require('./package.json').packageManager || 'pnpm'")" >> "$GITHUB_OUTPUT"
+      run: |
+        echo "value=$(node -p "require('./package.json').packageManager || 'pnpm'")" >> "$GITHUB_OUTPUT"
+        echo "pnpm_config_store_dir=$HOME/.pnpm-store" >> "$GITHUB_ENV"
 
     - name: Restore pnpm binary cache
       id: pnpm-bin-cache
       uses: actions/cache@v5
       with:
         path: ~/setup-pnpm
-        key: ${{ runner.os }}-pnpm-bin-${{ steps.pm.outputs.value }}
+        key: ${{ runner.os }}-pnpm-bin-v2-${{ steps.pm.outputs.value }}
 
     - uses: pnpm/action-setup@v4
       if: steps.pnpm-bin-cache.outputs.cache-hit != 'true'
