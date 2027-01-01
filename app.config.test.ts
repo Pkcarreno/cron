@@ -3,6 +3,7 @@ import type { ConfigContext } from "@expo/config";
 import appConfig, {
   DEFAULT_ANDROID_BUILD_ARCHS,
   resolveAndroidBuildArchs,
+  resolveAndroidUniversalApk,
 } from "./app.config";
 
 const createConfigContext = (): ConfigContext => ({
@@ -40,8 +41,21 @@ describe("resolveAndroidBuildArchs", () => {
   });
 });
 
+describe("resolveAndroidUniversalApk", () => {
+  it("defaults to true and disables universal APK only for false or 0", () => {
+    expect(resolveAndroidUniversalApk(undefined)).toBe(true);
+    expect(resolveAndroidUniversalApk("")).toBe(true);
+    expect(resolveAndroidUniversalApk("true")).toBe(true);
+    expect(resolveAndroidUniversalApk("1")).toBe(true);
+    expect(resolveAndroidUniversalApk("false")).toBe(false);
+    expect(resolveAndroidUniversalApk("FALSE")).toBe(false);
+    expect(resolveAndroidUniversalApk("0")).toBe(false);
+  });
+});
+
 describe("appConfig", () => {
   const originalBuildArchs = process.env.EXPO_ANDROID_BUILD_ARCHS;
+  const originalUniversalApk = process.env.EXPO_ANDROID_UNIVERSAL_APK;
 
   afterEach(() => {
     if (originalBuildArchs === undefined) {
@@ -49,18 +63,33 @@ describe("appConfig", () => {
     } else {
       process.env.EXPO_ANDROID_BUILD_ARCHS = originalBuildArchs;
     }
+    if (originalUniversalApk === undefined) {
+      delete process.env.EXPO_ANDROID_UNIVERSAL_APK;
+    } else {
+      process.env.EXPO_ANDROID_UNIVERSAL_APK = originalUniversalApk;
+    }
   });
 
-  it("respects EXPO_ANDROID_BUILD_ARCHS environment override", () => {
+  it("propagates EXPO_ANDROID_BUILD_ARCHS and EXPO_ANDROID_UNIVERSAL_APK to native plugins", () => {
     process.env.EXPO_ANDROID_BUILD_ARCHS = "arm64-v8a";
+    process.env.EXPO_ANDROID_UNIVERSAL_APK = "false";
     const evaluatedConfig = appConfig(createConfigContext());
 
     const buildPropertiesEntry = evaluatedConfig.plugins?.find(
       (plugin) => Array.isArray(plugin) && plugin[0] === "expo-build-properties"
     ) as [string, { android?: { buildArchs?: string[] } }] | undefined;
 
+    const abiSplitsEntry = evaluatedConfig.plugins?.find(
+      (plugin) =>
+        Array.isArray(plugin) && plugin[0] === "./plugins/with-abi-splits"
+    ) as
+      | [string, { architectures?: string[]; universalApk?: boolean }]
+      | undefined;
+
     expect(buildPropertiesEntry?.[1].android?.buildArchs).toEqual([
       "arm64-v8a",
     ]);
+    expect(abiSplitsEntry?.[1].architectures).toEqual(["arm64-v8a"]);
+    expect(abiSplitsEntry?.[1].universalApk).toBe(false);
   });
 });
