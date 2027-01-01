@@ -389,18 +389,20 @@ export const loadBenchmarkResult = async (
   let fileContent: string;
   try {
     fileContent = await fs.readFile(filePath, "utf-8");
-  } catch {
+  } catch (error) {
     throw new Error(
-      `Benchmark file not found at: ${filePath}. Make sure that you supply a valid benchmark JSON path.`
+      `Benchmark file not found at: ${filePath}. Make sure that you supply a valid benchmark JSON path.`,
+      { cause: error }
     );
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(fileContent);
-  } catch {
+  } catch (error) {
     throw new Error(
-      `Failed to parse benchmark JSON in ${filePath}: file contains invalid syntax.`
+      `Failed to parse benchmark JSON in ${filePath}: file contains invalid syntax.`,
+      { cause: error }
     );
   }
 
