@@ -12,6 +12,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
@@ -22,7 +23,20 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+
+      - name: Start installing ccache in background
+        shell: bash
+        run: |
+          (
+            set +e
+            sudo apt-get update -qq -o Acquire::Languages=none \
+              -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false \
+              -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false \
+              && sudo apt-get install -y -qq ccache
+            echo "$?" > "$RUNNER_TEMP/ccache-apt.status"
+          ) > "$RUNNER_TEMP/ccache-apt.log" 2>&1 < /dev/null &
+          echo "CCACHE_APT_PID=$!" >> "$GITHUB_ENV"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -35,7 +49,50 @@ jobs:
         with:
           cache-provider: basic
 
+      - name: Configure Android build caches and Gradle JVM
+        id: build-env
+        shell: bash
+        run: |
+          cache_root="$HOME/.cache"
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$cache_root/ccache" "$gradle_home"
+          rm -rf "$cache_root/eas-build"
+
+          {
+            echo "CCACHE_DIR=$cache_root/ccache"
+            echo "CCACHE_MAXSIZE=4G"
+            echo "CCACHE_COMPILERCHECK=%compiler% -v"
+            echo "EAS_LOCAL_BUILD_WORKINGDIR=$cache_root/eas-build"
+            echo "CCACHE_BASEDIR=$cache_root/eas-build"
+            echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          } >> "$GITHUB_ENV"
+
+          cat > "$gradle_home/gradle.properties" <<'EOF'
+          org.gradle.caching=true
+          org.gradle.parallel=true
+          org.gradle.daemon=false
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g
+          EOF
+
+          sdk_dir="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ -d "$sdk_dir/cmdline-tools" ]; then
+            echo "has_android_sdk=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_android_sdk=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore Android ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-android-ccache-v1-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-android-ccache-v1-${{ hashFiles('pnpm-lock.yaml', 'app.config.ts', 'plugins/**') }}-
+            ${{ runner.os }}-android-ccache-v1-
+
       - name: Setup Android SDK
+        if: steps.build-env.outputs.has_android_sdk != 'true'
         uses: android-actions/setup-android@v4
 
       - uses: ./.github/actions/setup-node-pnpm-install
@@ -44,11 +101,29 @@ jobs:
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
+          eas-cache: true
           token: ${{ secrets.EXPO_TOKEN }}
           packager: npm
 
-      - name: Setup EAS local builds
-        run: npm install -g eas-cli-local-build-plugin
+      - name: Setup EAS local builds and finalize ccache
+        shell: bash
+        run: |
+          npm install -g eas-cli-local-build-plugin
+          deadline=$((SECONDS + 180))
+          while [ ! -f "$RUNNER_TEMP/ccache-apt.status" ]; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::Timed out waiting for ccache installation."
+              cat "$RUNNER_TEMP/ccache-apt.log" || true
+              exit 1
+            fi
+            sleep 1
+          done
+          apt_status=$(cat "$RUNNER_TEMP/ccache-apt.status")
+          if [ "$apt_status" -ne 0 ]; then
+            cat "$RUNNER_TEMP/ccache-apt.log"
+            exit "$apt_status"
+          fi
+          ccache --zero-stats
 
       - name: Extract Version from package.json
         id: extract_version
@@ -56,17 +131,23 @@ jobs:
           VERSION=$(jq -r '.version' package.json)
           echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
 
-      # - name: Build AAB
-      #   run: eas build --platform android --profile production-store --local --output build.aab --non-interactive
-
-      # - name: Submit to Play Store
-      #   run: eas submit --platform android --path build.aab --profile production --non-interactive
-
-      # - name: Clear Metro cache
-      #   run: rm -rf ${TMPDIR:-/tmp}/metro-cache
-
       - name: Build APKs
+        env:
+          LEFTHOOK: "0"
         run: eas build --platform android --profile production-apk --local --non-interactive
+
+      - name: Report ccache stats
+        if: always()
+        shell: bash
+        run: |
+          if command -v ccache >/dev/null 2>&1; then
+            {
+              echo "### Android ccache stats"
+              echo '```'
+              ccache --show-stats
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Prepare Release APKs
         run: |
