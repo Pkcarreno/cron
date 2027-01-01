@@ -81,6 +81,8 @@ jobs:
 
       - name: Run Lint, Typecheck, and Tests in Parallel
         if: steps.changes.outputs.code_changed == 'true'
+        env:
+          IS_DEPENDABOT: ${{ github.actor == 'dependabot[bot]' && 'true' || 'false' }}
         shell: bash
         run: |
           set +e
@@ -101,6 +103,9 @@ jobs:
           run_check lint pnpm lint &
           run_check typecheck pnpm typecheck &
           run_check test env JEST_MAX_WORKERS=3 pnpm test --ci --cacheDirectory .jest-cache &
+          if [ "$IS_DEPENDABOT" = "true" ]; then
+            run_check expo-compat pnpm exec expo install --check &
+          fi
 
           wait
 
@@ -110,6 +115,7 @@ jobs:
           tsc_sec=$(cat "$log_dir/typecheck.time")
           test_status=$(cat "$log_dir/test.status")
           test_sec=$(cat "$log_dir/test.time")
+          expo_status=0
 
           echo "::group::Lint (exit $lint_status, ${lint_sec}s)"
           cat "$log_dir/lint.log"
@@ -123,7 +129,15 @@ jobs:
           cat "$log_dir/test.log"
           echo "::endgroup::"
 
-          if [ "$lint_status" -ne 0 ] || [ "$tsc_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
+          if [ "$IS_DEPENDABOT" = "true" ]; then
+            expo_status=$(cat "$log_dir/expo-compat.status")
+            expo_sec=$(cat "$log_dir/expo-compat.time")
+            echo "::group::Expo Compatibility (exit $expo_status, ${expo_sec}s)"
+            cat "$log_dir/expo-compat.log"
+            echo "::endgroup::"
+          fi
+
+          if [ "$lint_status" -ne 0 ] || [ "$tsc_status" -ne 0 ] || [ "$test_status" -ne 0 ] || [ "$expo_status" -ne 0 ]; then
             exit 1
           fi
 
