@@ -4,6 +4,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 5
     ignore:
       - dependency-name: "expo"
       - dependency-name: "expo-*"
@@ -21,5 +22,10 @@ updates:
       - dependency-name: "typescript"
     groups:
       js-packages:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      security-packages:
+        applies-to: security-updates
         patterns:
           - "*"
