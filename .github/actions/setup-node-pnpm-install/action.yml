@@ -12,14 +12,21 @@ runs:
       id: versions
       shell: bash
       run: |
-        node_ver=$(tr -d 'v\r\n ' < .nvmrc)
-        echo "node=$node_ver" >> "$GITHUB_OUTPUT"
+        node_major="$(sed -nE 's/^v?([0-9]+).*/\1/p' .nvmrc)"
+        current_major="$(node -v 2>/dev/null | sed -nE 's/^v([0-9]+).*/\1/p' || true)"
+
+        echo "node_major=$node_major" >> "$GITHUB_OUTPUT"
         echo "pm=$(node -p "require('./package.json').packageManager || 'pnpm'")" >> "$GITHUB_OUTPUT"
 
         echo "pnpm_config_store_dir=$HOME/.pnpm-store" >> "$GITHUB_ENV"
         metadata_dir="${RUNNER_TEMP}/pnpm-metadata"
         echo "pnpm_config_cache_dir=$metadata_dir" >> "$GITHUB_ENV"
         echo "verified_path=$metadata_dir/lockfile-verified.jsonl" >> "$GITHUB_OUTPUT"
+
+        if [ -n "$node_major" ] && [ "$current_major" = "$node_major" ]; then
+          echo "node_ready=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
 
         case "${RUNNER_ARCH,,}" in
           x64|amd64) tool_arch="x64" ;;
@@ -28,23 +35,23 @@ runs:
         esac
 
         tool_cache="${RUNNER_TOOL_CACHE:-/opt/hostedtoolcache}"
-        cached_node="$tool_cache/node/$node_ver/$tool_arch/bin"
-        if [ -x "$cached_node/node" ]; then
-          echo "$cached_node" >> "$GITHUB_PATH"
-          echo "node_cached=true" >> "$GITHUB_OUTPUT"
+        cached_bin="$(find "$tool_cache/node" -maxdepth 3 -path "*/${node_major}.*/${tool_arch}/bin" -type d 2>/dev/null | sort -V | tail -n 1)"
+        if [ -n "$cached_bin" ] && [ -x "$cached_bin/node" ]; then
+          echo "$cached_bin" >> "$GITHUB_PATH"
+          echo "node_ready=true" >> "$GITHUB_OUTPUT"
         else
-          echo "node_cached=false" >> "$GITHUB_OUTPUT"
+          echo "node_ready=false" >> "$GITHUB_OUTPUT"
         fi
 
-    - name: Setup Node (fallback when not preinstalled)
-      if: steps.versions.outputs.node_cached != 'true'
+    - name: Setup Node (fallback when major not preinstalled)
+      if: steps.versions.outputs.node_ready != 'true'
       uses: actions/setup-node@v6
       with:
-        node-version-file: ".nvmrc"
+        node-version: ${{ steps.versions.outputs.node_major }}
 
     - name: Restore pnpm binary cache
       id: pnpm-bin-cache
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: ~/setup-pnpm
         key: ${{ runner.os }}-pnpm-bin-v2-${{ steps.versions.outputs.pm }}
@@ -61,14 +68,14 @@ runs:
 
     - name: Save pnpm binary cache
       if: github.event_name != 'pull_request' && steps.pnpm-bin-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6
       with:
         path: ~/setup-pnpm
         key: ${{ steps.pnpm-bin-cache.outputs.cache-primary-key }}
 
     - name: Restore pnpm store
       id: pnpm-store-cache
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: ~/.pnpm-store
         key: pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -77,7 +84,7 @@ runs:
 
     - name: Restore pnpm lockfile verification
       id: pnpm-verified-cache
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.versions.outputs.verified_path }}
         key: pnpm-verified-v1-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
@@ -103,14 +110,14 @@ runs:
 
     - name: Save pnpm lockfile verification
       if: steps.pnpm-verified-cache.outputs.cache-hit != 'true' && steps.install.outputs.has_verified == 'true'
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6
       with:
         path: ${{ steps.versions.outputs.verified_path }}
         key: ${{ steps.pnpm-verified-cache.outputs.cache-primary-key }}
 
     - name: Save pnpm store
       if: github.event_name != 'pull_request' && steps.pnpm-store-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6
       with:
         path: ~/.pnpm-store
         key: ${{ steps.pnpm-store-cache.outputs.cache-primary-key }}
