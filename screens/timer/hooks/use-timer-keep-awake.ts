@@ -26,7 +26,7 @@ const releaseScreenWakeLock = async (): Promise<void> => {
  * so athletes maintain distance visibility, while immediately releasing the wake
  * lock on pause or session completion to mitigate OLED diode wear and conserve battery.
  *
- * @param isActive Truthy strictly when the workout session is actively progressing.
+ * @param isActive - Truthy strictly when the workout session is actively progressing.
  */
 export const useTimerKeepAwake = (isActive: boolean): void => {
   useEffect(() => {
