@@ -1,0 +1,5 @@
+- Maintenance patch release (v1.0.1):
+- Update Expo SDK 58, React Native 0.88.2, and native navigation packages.
+- Update audio (react-native-audio-api 1.0.2), bottom sheet (4.2.3), and state packages.
+- Configure the light status bar plugin in app config.
+- Apply security and maintenance dependency patches.
